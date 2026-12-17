@@ -113,7 +113,14 @@ bun run bundle:external-media
 diff -r public/app/common/exe_external_media/dist "$PLUGIN/assets/js/exe_external_media"
 ```
 
-The CI workflow verifies the two bundles against an independently pinned build hash.
+Run `make verify-player` with Node to check both bundles against the build hash pinned
+in the Makefile. CI runs this check on source checkouts. When updating the player,
+review the upstream build hash and update the pin and generated files together.
+`make package VERSION=x.y.z` runs this check and compares the embedded player before
+creating the release ZIP. The release workflows record the selected editor ref in
+`.editor-version` before packaging. For a local release build, set that marker to the
+editor ref you built. `npm run package` exports tracked sources without the editor.
+
 `make test-e2e ARGS=opaque-preview.spec.js` verifies the user flows in Chromium and Firefox.
 It checks the SHA-256 of [Signal Studio](https://raw.githubusercontent.com/ateeducacion/elpx-test-corpus/63578decd28e2dac6c231321f4cd5fbb53884125/corpus/valid/preview-isolation.elpx) before import and stubs the
 media provider. For offline runs, put the same file at `tests/fixtures/preview-isolation.elpx`.
