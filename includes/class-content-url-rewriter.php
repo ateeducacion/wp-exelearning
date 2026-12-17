@@ -247,7 +247,12 @@ class ExeLearning_Content_Url_Rewriter {
 			return $full;
 		}
 
-		$target = self::target_url( $resolved_path, $context );
+		// Interactive Video reads the link as a local file only when it has no scheme.
+		if ( 0 === stripos( $attr, 'href' ) && 0 === strpos( ExeLearning_Content_Proxy::mime_for( strtok( $resolved_path, '?#' ) ), 'video/' ) ) {
+			$target = wp_make_link_relative( self::proxy_url( $resolved_path, $context ) );
+		} else {
+			$target = self::target_url( $resolved_path, $context );
+		}
 
 		// The package JS skips absolute links, so the mode travels in the URL.
 		if ( $context['mode_args'] && 0 === stripos( $attr, 'href' ) && self::is_html_path( $resolved_path ) ) {

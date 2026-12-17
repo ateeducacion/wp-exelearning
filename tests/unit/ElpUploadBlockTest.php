@@ -920,6 +920,7 @@ class ElpUploadBlockTest extends WP_UnitTestCase {
 		$this->block->register_frontend_scripts();
 
 		$this->assertTrue( wp_script_is( 'exelearning-embed-loader', 'registered' ) );
+		$this->assertSame( EXELEARNING_VERSION, wp_scripts()->registered['exelearning-media-host']->ver );
 		$this->assertFalse( wp_script_is( 'exelearning-embed-loader', 'enqueued' ) );
 	}
 

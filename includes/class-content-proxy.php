@@ -376,7 +376,7 @@ class ExeLearning_Content_Proxy {
 		// Install the in-memory storage and media bridge before the first package script.
 		$child = wp_get_script_tag(
 			array(
-				'src' => self::on_content_origin( plugins_url( 'assets/js/exe_external_media/exe-external-media-child.min.js', EXELEARNING_PLUGIN_FILE ) ) . '?ver=1.1.0',
+				'src' => self::on_content_origin( plugins_url( 'assets/js/exe_external_media/exe-external-media-child.min.js', EXELEARNING_PLUGIN_FILE ) ) . '?ver=' . EXELEARNING_VERSION,
 			)
 		);
 		if ( preg_match( '/<head\b[^>]*>/i', $html, $head, PREG_OFFSET_CAPTURE ) ) {
@@ -385,7 +385,7 @@ class ExeLearning_Content_Proxy {
 		} else {
 			$html = $child . $html;
 		}
-		$this->send_headers( $mime_type, strlen( $html ) );
+		$this->send_headers( $mime_type, strlen( $html ), $hash );
 
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Untrusted package HTML is delivered under the sandbox response policy.
 		echo $html;
@@ -463,9 +463,15 @@ class ExeLearning_Content_Proxy {
 	 * Build the Content-Security-Policy for a package HTML document.
 	 *
 	 * @param string $frame_ancestors Source list for the frame-ancestors directive.
+	 * @param string $package_url     Package directory on the serving origin.
 	 * @return string Policy value.
 	 */
-	private static function html_content_security_policy( $frame_ancestors ) {
+	private static function html_content_security_policy( $frame_ancestors, $package_url ) {
+		$connect = "connect-src 'self'";
+		// WebKit needs an explicit path in opaque frames. A query-based REST root would grant the whole site.
+		if ( preg_match( '#\Ahttps?://[a-z0-9.-]+(?::[0-9]+)?/(?:[\w-]+/)*exelearning/v1/content/[a-f0-9]{40}/\z#i', $package_url ) ) {
+			$connect .= ' ' . $package_url;
+		}
 		return implode(
 			'; ',
 			array(
@@ -482,7 +488,7 @@ class ExeLearning_Content_Proxy {
 				"img-src 'self' data: blob: https:",
 				"media-src 'self' data: blob: https:",
 				"font-src 'self' data:",
-				"connect-src 'self'",
+				$connect,
 				"frame-src 'self' https:",
 				'frame-ancestors ' . $frame_ancestors,
 				"form-action 'self'",
@@ -496,8 +502,9 @@ class ExeLearning_Content_Proxy {
 	 *
 	 * @param string   $mime_type Content MIME type.
 	 * @param int|null $file_size Rewritten size, or null for a streamed response.
+	 * @param string   $hash      Validated extraction hash for HTML documents.
 	 */
-	private function send_headers( $mime_type, $file_size ) {
+	private function send_headers( $mime_type, $file_size, $hash = '' ) {
 		// Content headers.
 		header( 'Content-Type: ' . $mime_type );
 		if ( null !== $file_size ) {
@@ -534,7 +541,9 @@ class ExeLearning_Content_Proxy {
 		} elseif ( 'application/pdf' === $mime_type ) {
 			header( 'Content-Security-Policy: sandbox' );
 		} elseif ( false !== strpos( $mime_type, 'text/html' ) ) {
-			$csp = self::html_content_security_policy( $frame_ancestors );
+			$path   = wp_parse_url( self::get_proxy_url( $hash, '' ), PHP_URL_PATH );
+			$origin = '' !== $content_origin ? $content_origin : $site_origin;
+			$csp    = self::html_content_security_policy( $frame_ancestors, $origin . $path );
 			header( 'Content-Security-Policy: ' . $csp );
 		}
 

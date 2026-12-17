@@ -848,6 +848,22 @@ class ContentProxyTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Interactive Video treats an absolute HTTP(S) link as an external provider.
+	 */
+	public function test_local_video_link_stays_local_with_both_permalink_formats() {
+		$hash = str_repeat( 'a', 40 );
+		$html = '<a href="../content/clip.mp4">Movie</a><source src="../content/clip.mp4"><a href="https://video.example/clip.mp4">Remote</a>';
+		foreach ( array( '', '/%postname%/' ) as $structure ) {
+			$this->set_permalink_structure( $structure );
+			$proxy  = ExeLearning_Content_Proxy::get_proxy_url( $hash, 'content/clip.mp4' );
+			$result = $this->rewriter->rewrite_relative_urls( $html, $hash, 'html/page.html' );
+			$this->assertStringContainsString( 'href="' . esc_url( wp_make_link_relative( $proxy ) ) . '"', $result );
+			$this->assertStringContainsString( 'src="' . ExeLearning_Content_Proxy::get_uploads_url( $hash, 'content/clip.mp4' ) . '"', $result );
+			$this->assertStringContainsString( 'href="https://video.example/clip.mp4"', $result );
+		}
+	}
+
+	/**
 	 * Assets keep their absolute URLs on path-based proxy URLs.
 	 */
 	public function test_rewrite_relative_urls_keeps_absolute_assets_with_pretty_permalinks() {
@@ -1722,13 +1738,14 @@ class ContentProxyTest extends WP_UnitTestCase {
 	 * Build the HTML policy through the private builder.
 	 *
 	 * @param string $frame_ancestors Source list for frame-ancestors.
+	 * @param string $package_url Package proxy directory.
 	 * @return string[] Directives keyed by name, each a list of sources.
 	 */
-	private function html_csp_directives( $frame_ancestors = "'self'" ) {
+	private function html_csp_directives( $frame_ancestors = "'self'", $package_url = '' ) {
 		$method = new ReflectionMethod( ExeLearning_Content_Proxy::class, 'html_content_security_policy' );
 		$method->setAccessible( true );
 		$directives = array();
-		foreach ( explode( '; ', $method->invoke( null, $frame_ancestors ) ) as $directive ) {
+		foreach ( explode( '; ', $method->invoke( null, $frame_ancestors, $package_url ) ) as $directive ) {
 			$sources                             = explode( ' ', $directive );
 			$directives[ array_shift( $sources ) ] = $sources;
 		}
@@ -1757,6 +1774,17 @@ class ContentProxyTest extends WP_UnitTestCase {
 		}
 		// General-purpose CDNs stay out: WordPress.org disallows offloading scripts.
 		$this->assertNotContains( 'https://cdn.jsdelivr.net', $script_src );
+	}
+
+	/**
+	 * WebKit needs the package URL for templates, models and the progress report.
+	 */
+	public function test_html_csp_only_adds_a_single_package_path() {
+		$url = 'https://content.example:8443/site/wp-json/exelearning/v1/content/' . str_repeat( 'a', 40 ) . '/';
+		$this->assertSame( array( "'self'", $url ), $this->html_csp_directives( "'self'", $url )['connect-src'] );
+		foreach ( array( 'https://content.example/', 'https://content.example/?rest_route=/exelearning/', $url . ' https:' ) as $invalid ) {
+			$this->assertSame( array( "'self'" ), $this->html_csp_directives( "'self'", $invalid )['connect-src'] );
+		}
 	}
 
 	/**

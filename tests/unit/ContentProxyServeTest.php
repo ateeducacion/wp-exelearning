@@ -91,7 +91,7 @@ class ContentProxyServeTest extends WP_UnitTestCase {
 		);
 
 		$output = $this->serve( 'index.html' );
-		$this->assertStringContainsString( 'exe-external-media-child.min.js', $output );
+		$this->assertStringContainsString( 'exe-external-media-child.min.js?ver=' . EXELEARNING_VERSION, $output );
 		$this->assertLessThan( strpos( $output, '<link' ), strpos( $output, 'exe-external-media-child.min.js' ) );
 
 		$this->assertStringContainsString(

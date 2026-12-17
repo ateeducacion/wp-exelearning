@@ -116,7 +116,11 @@ test('the block editor hosts playback inside its own canvas', async ({ page }) =
 	const doc = editor.frameLocator('.exelearning-block-preview iframe');
 	await checkPackage(doc);
 	await doc.locator('#siteNav a').last().click();
-	await doc.locator('[data-exe-embed-facade] button').first().click();
+	const play = doc.locator('[data-exe-embed-facade] button').first();
+	// The editor canvas and package scroll independently when the block is below the fold.
+	await play.scrollIntoViewIfNeeded();
+	await expect(play).toBeInViewport();
+	await play.click();
 	await expect(editor.locator('.exe-media-inline iframe')).toHaveAttribute('src', /youtube-nocookie\.com\/embed\/aqz-KE-bpKQ/);
 });
 
@@ -139,6 +143,8 @@ test('direct package pages keep the sandbox and the media proxy supports seeking
 	const response = await page.goto(studio.preview);
 	expect(response.headers()['content-security-policy']).toMatch(/^sandbox allow-scripts/);
 	expect(response.headers()['content-security-policy']).not.toContain('allow-same-origin');
+	const packageRoot = new URL('./', studio.preview);
+	expect(response.headers()['content-security-policy'].split('; ')).toContain("connect-src 'self' " + packageRoot.href);
 	expect(response.headers()['referrer-policy']).toBe('no-referrer');
 	await checkPackage(page);
 	const url = new URL('content/resources/clip.mp4', studio.preview).href;

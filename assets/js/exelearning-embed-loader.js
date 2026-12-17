@@ -45,6 +45,9 @@
 		if ( iframe.dataset.exeLoaded ) {
 			return true;
 		}
+		if ( iframe.hasAttribute( 'sandbox' ) && ! iframe.sandbox.contains( 'allow-same-origin' ) ) {
+			return false;
+		}
 		try {
 			var doc = iframe.contentDocument;
 			return !! doc &&

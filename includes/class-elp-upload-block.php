@@ -61,7 +61,7 @@ class ExeLearning_Elp_Upload_Block {
 			'exelearning-media-host',
 			plugins_url( 'assets/js/exe_external_media/exe-external-media-host.min.js', EXELEARNING_PLUGIN_FILE ),
 			array(),
-			'1.1.0',
+			EXELEARNING_VERSION,
 			true
 		);
 		// Fullscreen and click-to-load poster for every embed, block or shortcode.

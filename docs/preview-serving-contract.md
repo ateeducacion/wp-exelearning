@@ -10,8 +10,19 @@ The raw document has no trusted parent to play external video.
 
 Theme and author scripts run in the package. They cannot read the WordPress DOM, cookies or
 persistent storage through browser APIs. The child supplies per-document storage for old scripts.
-Reloading can lose progress. The sandbox permits forms, downloads and sandboxed pop-ups. It does
-not attest to the author, prevent all network requests or make package output trustworthy.
+Reloading can lose progress. The sandbox permits forms and downloads. It blocks package pop-ups.
+The host can open an HTTP(S) link in a new tab without an opener after checking the focused frame,
+recent user activation and the destination. These checks cannot establish author intent or block all
+network requests.
+
+WebKit can reject local requests from opaque documents under `connect-src 'self'`. With path-based
+REST URLs, the policy also names the current package directory on the serving origin. This lets
+the course load templates, 3D models and assessment data. Use pretty permalinks for these features.
+With plain permalinks a query parameter cannot restrict a CSP source to that package.
+
+The Interactive Video iDevice reads the video from a link and treats an absolute HTTP(S) link as
+an external provider. Local video links use a root-relative proxy path so they stay local on both
+permalink formats. Ordinary media sources keep their existing delivery path.
 
 The shared player handles supported embeds after a click. It reconstructs the provider URL from
 validated data and positions the player inside the visible package. Interactive activities with
@@ -72,8 +83,6 @@ upload limits still apply. New uploads can temporarily need space for two copies
 The library under `assets/js/exe_external_media/` is the same distribution used by the
 [Moodle plugin](https://github.com/ateeducacion/moodle-mod_exelearning/pull/1) development build.
 The source is dual licensed under AGPL-3.0-or-later or GPL-3.0-or-later.
-The package cannot open windows directly. The viewer checks frame focus and user
-activation before opening a web link in a tab without an opener.
 The bundles come from [eXeLearning f2cc20560](https://github.com/ateeducacion/exelearning/tree/f2cc2056055f855c91c9db584ccf16d7aa9b037a).
 In a clean checkout of that revision, with the plugin directory in `$PLUGIN`, run
 
