@@ -586,9 +586,13 @@ package-translations: mo l10n-php json
 		exit 1; \
 	fi
 
+# Check the plugin against the independently pinned player, even without an editor build.
+.PHONY: verify-player check-editor-viewer
+verify-player:
+	@node assets/js/exe_external_media/verify.mjs assets/js/exe_external_media --build-hash f5ef2402d8616d6a0dd65e2e4caa2f9f92f3ae14813d34eddd805e97568a466e
+
 # Only distribute an editor with the isolated viewer and the same player as the plugin.
-.PHONY: check-editor-viewer
-check-editor-viewer:
+check-editor-viewer: verify-player
 	@for page in dist/static/index.html dist/static/app/preview.html; do \
 		if [ ! -f "$$page" ] || [ ! -r "$$page" ] || [ ! -s "$$page" ]; then \
 			echo "Missing or unreadable $$page. Build a compatible editor with 'make build-editor'." >&2; \
