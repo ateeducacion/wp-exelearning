@@ -75,9 +75,9 @@ class ExeLearning_Content_Url_Rewriter {
 		// mailto:, tel:, javascript:, about:...) marks a URL that is not relative.
 		$patterns = array(
 			// src attribute (images, scripts, iframes, etc.).
-			'/(<[^>]+\s)(src\s*=\s*["\'])(?![a-z][a-z0-9+.\-]*:|\/\/|#)([^"\']+)(["\'])/i',
+			'/(<[^>]+\s)(src\s*=\s*["\'])(?![a-z][a-z0-9+.\-]*:|\/\/|#)([^"\']+)(["\'])(?=([^<>]*))/i',
 			// href attribute (links, stylesheets).
-			'/(<[^>]+\s)(href\s*=\s*["\'])(?![a-z][a-z0-9+.\-]*:|\/\/|#)([^"\']+)(["\'])/i',
+			'/(<[^>]+\s)(href\s*=\s*["\'])(?![a-z][a-z0-9+.\-]*:|\/\/|#)([^"\']+)(["\'])(?=([^<>]*))/i',
 			// poster attribute (video).
 			'/(<[^>]+\s)(poster\s*=\s*["\'])(?![a-z][a-z0-9+.\-]*:|\/\/|#)([^"\']+)(["\'])/i',
 		);
@@ -224,7 +224,7 @@ class ExeLearning_Content_Url_Rewriter {
 	/**
 	 * Rewrite one relative src/href/poster attribute matched in package HTML.
 	 *
-	 * @param string[] $matches Full match, tag prefix, attribute opening, URL, closing quote.
+	 * @param string[] $matches Full match, prefix, attribute opening, URL, closing quote and optional tag tail.
 	 * @param array    $context Rewrite context built by rewrite_relative_urls().
 	 * @return string Replacement for the full match.
 	 */
@@ -247,8 +247,13 @@ class ExeLearning_Content_Url_Rewriter {
 			return $full;
 		}
 
-		// Interactive Video reads the link as a local file only when it has no scheme.
-		if ( 0 === stripos( $attr, 'href' ) && 0 === strpos( ExeLearning_Content_Proxy::mime_for( strtok( $resolved_path, '?#' ) ), 'video/' ) ) {
+		// Module scripts and preloads require CORS even for .js. The type or rel
+		// attribute can appear before the URL or in the lookahead after it.
+		$tag = $prefix . ( $matches[5] ?? '' );
+		if ( preg_match( '/^<(?:script|link)\b[^>]*\s(?:type\s*=\s*["\']?module|rel\s*=\s*["\']?modulepreload)(?=["\'\s\/]|$)/i', $tag ) ) {
+			$target = self::proxy_url( $resolved_path, $context );
+		} elseif ( 0 === stripos( $attr, 'href' ) && 0 === strpos( ExeLearning_Content_Proxy::mime_for( strtok( $resolved_path, '?#' ) ), 'video/' ) ) {
+			// Interactive Video reads the link as a local file only when it has no scheme.
 			$target = wp_make_link_relative( self::proxy_url( $resolved_path, $context ) );
 		} else {
 			$target = self::target_url( $resolved_path, $context );

@@ -1701,6 +1701,28 @@ class ContentProxyTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Module requests need anonymous CORS even when the file ends in .js.
+	 */
+	public function test_module_scripts_and_preloads_use_the_proxy_in_either_attribute_order() {
+		delete_option( ExeLearning_Content_Proxy::OPTION_PROXY_ASSETS );
+		$hash = str_repeat( 'a', 40 );
+		$html = '<script type="module" src="../three.module.min.js"></script>'
+			. "<script src='../STLLoader.js?v=3' type='module'></script>"
+			. '<script TYPE = MODULE defer src="../OrbitControls.js"></script>'
+			. '<link href="../viewer.js" rel="modulepreload">'
+			. '<script data-type="module" src="../classic.js"></script>'
+			. '<script type="module" src="https://example.org/external.js"></script>';
+
+		$result = $this->rewriter->rewrite_relative_urls( $html, $hash, 'html/page.html' );
+		foreach ( array( 'three.module.min.js', 'STLLoader.js', 'OrbitControls.js', 'viewer.js' ) as $module ) {
+			$this->assertStringContainsString( 'exelearning/v1/content/' . $hash . '/' . $module, $result );
+		}
+		$this->assertStringContainsString( "v=3' type='module'", $result );
+		$this->assertStringContainsString( 'uploads/exelearning/' . $hash . '/classic.js', $result );
+		$this->assertStringContainsString( 'src="https://example.org/external.js"', $result );
+	}
+
+	/**
 	 * When enabled, asset URLs in HTML are rewritten to the proxy endpoint.
 	 */
 	public function test_rewrite_relative_urls_assets_use_proxy_when_enabled() {

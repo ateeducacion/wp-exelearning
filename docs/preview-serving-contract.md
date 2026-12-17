@@ -20,6 +20,9 @@ REST URLs, the policy also names the current package directory on the serving or
 the course load templates, 3D models and assessment data. Use pretty permalinks for these features.
 With plain permalinks a query parameter cannot restrict a CSP source to that package.
 
+Local module scripts and module preloads use the proxy for anonymous CORS, including modules
+whose filenames end in `.js`. Classic scripts still use direct uploads by default.
+
 The Interactive Video iDevice reads the video from a link and treats an absolute HTTP(S) link as
 an external provider. Local video links use a root-relative proxy path so they stay local on both
 permalink formats. Ordinary media sources keep their existing delivery path.
