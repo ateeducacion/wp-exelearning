@@ -40,12 +40,12 @@ class ExeLearning_Preview_Proxy_Recording extends ExeLearning_Preview_Proxy {
 /**
  * Class PreviewProxyTest.
  *
- * Both classes are named: the routes are thin over the store, so a test of the
- * REST surface runs store code too, and the covers annotation discards anything
- * executed outside the classes it names.
+ * These route tests also exercise the store and the shared archive and byte handlers.
  *
  * @covers ExeLearning_Preview_Proxy
  * @covers ExeLearning_Asset_Response
+ * @covers \ExeLearningWP\ContentDelivery\AssetResponse
+ * @covers \ExeLearningWP\ContentDelivery\PreviewArchive
  * @covers ExeLearning_Preview_Zip_Inspector
  * @covers ExeLearning_Preview_Snapshot_Store
  */

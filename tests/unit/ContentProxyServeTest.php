@@ -20,6 +20,7 @@
  * @covers ExeLearning_Content_Proxy
  * @covers ExeLearning_Content_Url_Rewriter
  * @covers ExeLearning_Asset_Response
+ * @covers \ExeLearningWP\ContentDelivery\AssetResponse
  */
 class ContentProxyServeTest extends WP_UnitTestCase {
 
@@ -153,6 +154,22 @@ class ContentProxyServeTest extends WP_UnitTestCase {
 		$this->write( 'images/logo.png', $bytes );
 
 		$this->assertSame( $bytes, $this->serve( 'images/logo.png' ) );
+	}
+
+	/** The published media proxy returns the requested bytes for GET and no body for HEAD. */
+	public function test_video_range_respects_the_request_method() {
+		$this->write( 'clip.mp4', 'abcdefghij' );
+		$server = $_SERVER;
+		try {
+			$_SERVER['HTTP_RANGE']     = 'bytes=2-5';
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+			$this->assertSame( 'cdef', $this->serve( 'clip.mp4' ) );
+
+			$_SERVER['REQUEST_METHOD'] = 'HEAD';
+			$this->assertSame( '', $this->serve( 'clip.mp4' ) );
+		} finally {
+			$_SERVER = $server;
+		}
 	}
 
 	/**

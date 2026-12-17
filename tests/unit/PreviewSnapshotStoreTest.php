@@ -12,6 +12,8 @@
  * @covers ExeLearning_Preview_Snapshot_Store
  * @covers ExeLearning_Preview_Zip_Inspector
  * @covers ExeLearning_Asset_Response
+ * @covers \ExeLearningWP\ContentDelivery\AssetResponse
+ * @covers \ExeLearningWP\ContentDelivery\PreviewArchive
  */
 class PreviewSnapshotStoreTest extends WP_UnitTestCase {
 
