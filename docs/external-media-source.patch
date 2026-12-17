@@ -1,0 +1,582 @@
+diff --git a/scripts/external-media/manifest.ts b/scripts/external-media/manifest.ts
+index 32527ace2..72dc80933 100644
+--- a/scripts/external-media/manifest.ts
++++ b/scripts/external-media/manifest.ts
+@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
+ import { PROTOCOL_VERSION } from '../../src/shared/external-media/protocol/messages';
+
+ /** Bumped when the artifact set or its public API changes. */
+-export const LIBRARY_VERSION = '1.0.0';
++export const LIBRARY_VERSION = '1.1.0';
+
+ /**
+  * The wire protocol the child and host speak. A client whose adapter was written
+diff --git a/src/shared/external-media/child/environment.ts b/src/shared/external-media/child/environment.ts
+index 504839372..6f94e715e 100644
+--- a/src/shared/external-media/child/environment.ts
++++ b/src/shared/external-media/child/environment.ts
+@@ -21,11 +21,12 @@ export interface RuntimeWindow {
+  *
+  * Narrower than "the origin is opaque" on purpose: `file://` is opaque as well, and there
+  * the embeds load fine, so treating it as sandboxed would replace working players with
+- * links in a package opened from a folder. Two signals identify a sandbox:
++ * links in a package opened from a folder. The runtime checks for:
+  *
+  * - cookie access throws, which only a sandboxed document does;
+  * - the origin is opaque although the document came over http(s), which no unsandboxed
+- *   document can be.
++ *   document can be;
++ * - an opaque preview document. WebKit can return an empty cookie string there.
+  */
+ export function isSandboxedOpaque(win: RuntimeWindow): boolean {
+     try {
+@@ -35,8 +36,13 @@ export function isSandboxedOpaque(win: RuntimeWindow): boolean {
+     }
+     if (win.origin !== 'null') return false;
+     try {
+-        const protocol = new URL(win.location?.href ?? '').protocol;
+-        return protocol === 'https:' || protocol === 'http:';
++        const url = new URL(win.location?.href ?? '');
++        return (
++            url.protocol === 'https:' ||
++            url.protocol === 'http:' ||
++            url.href === 'about:srcdoc' ||
++            url.protocol === 'data:'
++        );
+     } catch {
+         return false;
+     }
+diff --git a/src/shared/external-media/child/facade.ts b/src/shared/external-media/child/facade.ts
+index 446d059a9..18fa3edc0 100644
+--- a/src/shared/external-media/child/facade.ts
++++ b/src/shared/external-media/child/facade.ts
+@@ -5,7 +5,7 @@
+  * player embedded there runs without an origin of its own and does not work. Leaving it in
+  * place leaves a broken box. So each such embed is replaced, once, by a FACADE of the same
+  * size that says what it stands for and offers one more thing when there is a host to ask:
+- * a button that has the host show it beside the content (`media/media-child`).
++ * a button that has the host show it (`media/media-child`).
+  *
+  * One link is not the content's to offer where there is a host: the one to a provider's own
+  * page. A tab opened from a sandbox is sandboxed too, unless the host chose otherwise, and
+@@ -13,9 +13,8 @@
+  * page whose tabs are ordinary ones. The box says whose video it is, and gets the link
+  * back only if no host turns out to be there.
+  *
+- * Nothing is requested from any provider until the learner presses that button, and
+- * nothing here knows where on the page it is: the host does not lay anything over the
+- * content, so the content never has to say where anything is.
++ * Nothing is requested from any provider until the learner presses that button.
++ * Only an ordinary provider embed has a slot. Questions keep their separate player.
+  *
+  * Three kinds of embed, told apart here and nowhere else in the content:
+  *
+@@ -27,7 +26,8 @@
+  *    player's business.
+  */
+ import type { MediaController, OpenOptions } from '../media/controller';
+-import { DEFERRED_SRC_ATTR } from '../protocol/messages';
++import { DEFERRED_SRC_ATTR, type MediaSlot } from '../protocol/messages';
++import { isMediaSlot } from '../protocol/schemas';
+ import { getProvider, parseExternalMedia } from '../providers/registry';
+ import { contentBase, isCrossOriginHttps, isExternalEmbed, isPdfUrl, type RuntimeWindow } from './environment';
+
+@@ -182,6 +182,45 @@ function createBox(maker: Document, frame: Element, win: FacadeWindow): HTMLElem
+     return box;
+ }
+
++function measure(box: HTMLElement): MediaSlot | undefined {
++    const { left, top, width, height } = box.getBoundingClientRect();
++    const slot = { left, top, width, height };
++    return isMediaSlot(slot) ? slot : undefined;
++}
++
++/** Follow scroll, responsive layout and content shifts only while this video owns the slot. */
++function followSlot(box: HTMLElement, media: MediaController, previous: MediaSlot): void {
++    const win = box.ownerDocument.defaultView;
++    if (!win?.ResizeObserver) return;
++    const update = () => {
++        const slot = measure(box);
++        if (!slot) return media.close();
++        if (
++            slot.left !== previous.left ||
++            slot.top !== previous.top ||
++            slot.width !== previous.width ||
++            slot.height !== previous.height
++        ) {
++            media.place(slot);
++            previous = slot;
++        }
++    };
++    const resize = new win.ResizeObserver(update);
++    resize.observe(box);
++    resize.observe(win.document.body);
++    win.addEventListener('scroll', update, true);
++    win.addEventListener('resize', update);
++    const stop = () => {
++        resize.disconnect();
++        win.removeEventListener('scroll', update, true);
++        win.removeEventListener('resize', update);
++    };
++    media.on('closed', stop);
++    media.on('error', event => {
++        if ((event as { fatal?: boolean }).fatal) stop();
++    });
++}
++
+ export function createFacades({ win, openMedia, legacyDriven }: FacadeOptions): Facades {
+     // A browser may dispatch an event SYNCHRONOUSLY from inside a DOM mutation — replacing
+     // the last pending iframe completes the document load and fires `load` right there —
+@@ -222,6 +261,10 @@ export function createFacades({ win, openMedia, legacyDriven }: FacadeOptions):
+             source.style.margin = '0';
+         }
+         if (request && openMedia) {
++            // Reserve YouTube's 200px minimum viewport and the host controls before Play.
++            if (!note && 'provider' in request && request.provider === 'youtube') {
++                box.style.minHeight = '236px';
++            }
+             const button = maker.createElement('button');
+             button.setAttribute('type', 'button');
+             button.textContent = described.button ?? '';
+@@ -254,12 +297,14 @@ export function createFacades({ win, openMedia, legacyDriven }: FacadeOptions):
+             button.addEventListener('click', () => {
+                 set('opening');
+                 status.textContent = '';
+-                openMedia(request).then(
++                const slot = !note && 'provider' in request ? measure(box) : undefined;
++                openMedia(slot ? { ...request, slot } : request).then(
+                     media => {
+                         if (!media) {
+                             giveUp(true);
+                             return;
+                         }
++                        if (slot) followSlot(box, media, slot);
+                         media.on('ready', () => set('open'));
+                         media.on('closed', () => set('idle'));
+                         media.on('error', payload => {
+diff --git a/src/shared/external-media/host-entry.ts b/src/shared/external-media/host-entry.ts
+index f26f47a34..563b14dc2 100644
+--- a/src/shared/external-media/host-entry.ts
++++ b/src/shared/external-media/host-entry.ts
+@@ -20,10 +20,12 @@ import { attachMediaHost, type AttachedMediaHost } from './media/media-host';
+
+ export interface AttachOptions {
+     /**
+-     * A container of the host's own, beside the content frame. The player is mounted there
+-     * and stays there. Without one it floats in a corner of the page.
++     * Where to show driven videos, notices and content without a usable inline slot.
++     * Without a container the panel floats in a corner of the page.
+      */
+     panel?: unknown;
++    /** Keep ordinary provider embeds in their original place within this frame. */
++    inline?: boolean;
+     /** Translations for the panel's own strings, keyed by the English source. */
+     strings?: Record<string, string>;
+     /** What this host shows. Absent: every registry provider, and any unrelated https embed. */
+@@ -57,6 +59,7 @@ export function attach(win: HostWindow, iframe: HostFrame, options: AttachOption
+         // `load` on the frame is how a document that left without a word is noticed.
+         frame: iframe.addEventListener && iframe.removeEventListener ? (iframe as never) : undefined,
+         panel: options.panel as never,
++        inlineFrame: options.inline ? (iframe as HTMLIFrameElement) : undefined,
+         policy: options.policy,
+     });
+ }
+diff --git a/src/shared/external-media/media/controller.ts b/src/shared/external-media/media/controller.ts
+index b98092ba6..7d048c345 100644
+--- a/src/shared/external-media/media/controller.ts
++++ b/src/shared/external-media/media/controller.ts
+@@ -11,7 +11,7 @@
+  * owner, and tells the previous owner it was superseded, because an iDevice that is no
+  * longer driving needs to stop reading a clock that will never advance again.
+  */
+-import { MEDIA_TYPE, PROTOCOL_VERSION } from '../protocol/messages';
++import { MEDIA_TYPE, PROTOCOL_VERSION, type MediaSlot } from '../protocol/messages';
+ import { validateMediaCommand, validateMediaEvent } from '../protocol/schemas';
+
+ export interface MediaPortLike {
+@@ -31,6 +31,7 @@ export interface ProviderOpenOptions {
+      * show a provider it can display but not control.
+      */
+     passive?: boolean;
++    slot?: MediaSlot;
+ }
+
+ /** Anything else the author embedded, by URL: the host's policy decides whether to show it. */
+@@ -51,6 +52,7 @@ export interface MediaController {
+     play(): void;
+     pause(): void;
+     seek(seconds: number): void;
++    place(slot: MediaSlot): void;
+     close(): void;
+     /** True once a newer controller took over the port. */
+     isRetired(): boolean;
+@@ -139,6 +141,7 @@ export function createControllerFactory(options: ControllerFactoryOptions = {}):
+                               start: options.start,
+                               autoplay: options.autoplay,
+                               passive: options.passive,
++                              slot: options.slot,
+                               playbackId,
+                           },
+                 );
+@@ -146,6 +149,7 @@ export function createControllerFactory(options: ControllerFactoryOptions = {}):
+             play: () => send({ action: 'play' }),
+             pause: () => send({ action: 'pause' }),
+             seek: seconds => send({ action: 'seek', t: seconds }),
++            place: slot => send({ action: 'place', slot, playbackId }),
+             close: () => send({ action: 'close' }),
+             isRetired: () => retired,
+         };
+diff --git a/src/shared/external-media/media/media-host.ts b/src/shared/external-media/media/media-host.ts
+index 4f3f1da91..0c7f31173 100644
+--- a/src/shared/external-media/media/media-host.ts
++++ b/src/shared/external-media/media/media-host.ts
+@@ -15,7 +15,7 @@
+  * event stream, and each of those events is forwarded as a `timeupdate`.
+  */
+ import { type EmbedPolicy, mayShowProvider, resolveEmbedUrl } from '../host/url-policy';
+-import { MEDIA_TYPE, PROTOCOL_VERSION } from '../protocol/messages';
++import { MEDIA_TYPE, PROTOCOL_VERSION, type MediaSlot } from '../protocol/messages';
+ import { getProvider, parseExternalMedia } from '../providers/registry';
+ import { createMediaPanel, type MediaPanelOptions } from './panel';
+ import { mountFrame, mountPlayer, type PlayerAdapter } from './player-adapter';
+@@ -41,6 +41,7 @@ export interface MediaHostOptions {
+      * in. Without one the panel floats in a corner of the page (see `panel.ts`).
+      */
+     panel?: MediaPanelOptions['mount'];
++    inlineFrame?: HTMLIFrameElement;
+     /** Replaces the panel altogether. For tests; a host has no reason to. */
+     createSurface?(options: MediaSurfaceOptions): MediaSurface;
+     /**
+@@ -67,6 +68,7 @@ export interface MediaSurfaceOptions {
+     translate(key: string): string;
+     /** The same thing on a page of its own, for the surface to link to. */
+     link?: string | null;
++    slot?: MediaSlot;
+     /** Said in place of a player. */
+     message?: string;
+     /** Called once, when the learner dismisses the surface. */
+@@ -76,6 +78,7 @@ export interface MediaSurfaceOptions {
+ /** What the host needs from wherever the player is shown. */
+ export interface MediaSurface {
+     body(): unknown;
++    place?(slot: MediaSlot): void;
+     close(): void;
+     /** Move focus to the surface. Optional. */
+     focus?(): void;
+@@ -120,6 +123,7 @@ interface OpenCommand {
+     autoplay?: boolean;
+     passive?: boolean;
+     playbackId?: string;
++    slot?: MediaSlot;
+ }
+
+ /** One opened video: its surface, its player, and the id its events are stamped with. */
+@@ -141,7 +145,13 @@ export function attachMediaHost(options: MediaHostOptions): AttachedMediaHost {
+     const returnFocus = { focus: () => void startTimer(() => frame?.focus?.(), 0) };
+     const createSurface =
+         options.createSurface ??
+-        (surface => createMediaPanel({ ...surface, mount: options.panel, returnFocus }) as MediaSurface);
++        (surface =>
++            createMediaPanel({
++                ...surface,
++                mount: options.panel,
++                inlineFrame: options.inlineFrame,
++                returnFocus,
++            }) as MediaSurface);
+     const location = { origin, hostname: hostnameOf(origin) };
+     const stopTimer = options.clearTimeout ?? (handle => clearTimeout(handle as never));
+     const playGraceMs = options.playGraceMs ?? DEFAULT_PLAY_GRACE_MS;
+@@ -317,6 +327,7 @@ export function attachMediaHost(options: MediaHostOptions): AttachedMediaHost {
+             doc,
+             translate,
+             link: linkFor(request),
++            slot: request.slot,
+             // The learner closing the surface has to reach the iDevice, or its question
+             // clock keeps running against a video that is no longer there. Only while this
+             // is still the current playback: a surface closed BY a replacement is not news.
+@@ -402,6 +413,9 @@ export function attachMediaHost(options: MediaHostOptions): AttachedMediaHost {
+             case 'open':
+                 open(current, command as unknown as OpenCommand);
+                 return;
++            case 'place':
++                if (active && command.playbackId === active.id) active.surface.place?.(command.slot as MediaSlot);
++                return;
+             case 'play':
+                 if (!active) return;
+                 active.player?.play();
+diff --git a/src/shared/external-media/media/panel.ts b/src/shared/external-media/media/panel.ts
+index 3abec6f3c..a7db47fb3 100644
+--- a/src/shared/external-media/media/panel.ts
++++ b/src/shared/external-media/media/panel.ts
+@@ -1,13 +1,6 @@
+ /**
+- * The one surface an external player is shown in: non-modal, beside the content.
+- *
+- * A dialog over the page is the wrong shape for a video the learner answers questions
+- * ABOUT — the question lives in the content, and a modal one makes the content inert. So
+- * the host gives a container of its own, next to the content frame, and the player is
+- * mounted into it and stays there. A host with no such container gets a small box in a
+- * corner of the page instead; same component, same controls. Either way there is no
+- * geometry to report, nothing to hide and show around an interaction, and no player to
+- * move when the page scrolls.
++ * Non-modal host player. Ordinary embeds can fill their original slot. An iDevice
++ * driving the player keeps a separate panel so its questions remain visible.
+  *
+  * It owns two controls, both the trusted page's own:
+  *
+@@ -20,6 +13,9 @@
+  * baked in here.
+  */
+
++import type { MediaSlot } from '../protocol/messages';
++import { inlinePlayer } from './inline-player';
++
+ export interface PanelElement {
+     className: string;
+     textContent: string;
+@@ -30,13 +26,15 @@ export interface PanelElement {
+     addEventListener(type: string, listener: (event?: unknown) => void): void;
+     appendChild(node: unknown): void;
+     remove?(): void;
+-    focus?(): void;
++    focus?(options?: FocusOptions): void;
+ }
+
+ export interface MediaPanelOptions {
+     doc: { createElement(tag: string): PanelElement; body?: PanelElement | null };
+     /** The host's own container beside the content frame. Without one, a box floats in a corner. */
+     mount?: PanelElement | null;
++    inlineFrame?: HTMLIFrameElement;
++    slot?: MediaSlot;
+     /**
+      * The same thing on a page of its own. Offered from here because a tab opened from
+      * inside the content inherits the content's sandbox, and a provider's page does not
+@@ -56,6 +54,7 @@ export interface MediaPanelOptions {
+ export interface MediaPanel {
+     /** Where the player is mounted. */
+     body(): PanelElement;
++    place?(slot: MediaSlot): void;
+     /** Move focus to the panel, for a learner who asked for something that opened elsewhere. */
+     focus(): void;
+     /** Dismiss for good. Idempotent; reports at most once. */
+@@ -89,14 +88,15 @@ export function createMediaPanel(options: MediaPanelOptions): MediaPanel {
+     let closed = false;
+     let resumeHandler: (() => void) | null = null;
+
++    const inline = options.inlineFrame && options.slot ? inlinePlayer(options.inlineFrame, options.slot) : undefined;
+     let float: PanelElement | null = null;
+-    if (!options.mount) {
++    if (!inline && !options.mount) {
+         float = doc.createElement('div');
+         float.className = 'exe-media-float';
+         if (float.style) Object.assign(float.style, FLOAT_STYLE);
+         doc.body?.appendChild(float);
+     }
+-    const mount = options.mount ?? (float as PanelElement);
++    const mount = (inline?.mount as unknown as PanelElement) ?? options.mount ?? (float as PanelElement);
+
+     const panel = doc.createElement('section');
+     panel.className = 'exe-media-panel';
+@@ -145,13 +145,40 @@ export function createMediaPanel(options: MediaPanelOptions): MediaPanel {
+         link.setAttribute('rel', 'noopener noreferrer');
+         link.textContent = translate('Open in a new window');
+         // The floating box brings its own colours; a host's container has the host's.
+-        if (float && link.style) link.style.color = 'inherit';
++        if ((float || inline) && link.style) link.style.color = 'inherit';
+         bar.appendChild(link);
+     }
+     bar.appendChild(closeButton);
+     panel.appendChild(bar);
+     if (!options.message) panel.appendChild(body);
+
++    if (inline && panel.style && bar.style && body.style) {
++        Object.assign(panel.style, { display: 'flex', flexDirection: 'column-reverse', height: '100%' });
++        Object.assign(bar.style, {
++            display: 'flex',
++            alignItems: 'center',
++            justifyContent: 'flex-end',
++            gap: '8px',
++            flex: '0 0 36px',
++            padding: '0 8px',
++            font: '13px/1.3 system-ui, sans-serif',
++        });
++        if (status.style) Object.assign(status.style, { position: 'absolute', clipPath: 'inset(50%)' });
++        for (const button of [playButton, closeButton]) {
++            if (button.style)
++                Object.assign(button.style, {
++                    background: '#343434',
++                    color: 'inherit',
++                    border: '0',
++                    borderRadius: '5px',
++                    padding: '4px 10px',
++                    font: 'inherit',
++                    cursor: 'pointer',
++                });
++        }
++        Object.assign(body.style, { flex: '1 1 0', minHeight: '0', overflow: 'hidden' });
++    }
++
+     function withdrawPlay(): void {
+         resumeHandler = null;
+         playButton.hidden = true;
+@@ -165,6 +192,7 @@ export function createMediaPanel(options: MediaPanelOptions): MediaPanel {
+         panel.remove?.();
+         mount.removeAttribute?.(PANEL_OPEN_ATTR);
+         float?.remove?.();
++        inline?.remove();
+         onClose();
+     }
+
+@@ -191,7 +219,8 @@ export function createMediaPanel(options: MediaPanelOptions): MediaPanel {
+
+     return {
+         body: () => body,
+-        focus: () => panel.focus?.(),
++        place: inline?.place,
++        focus: () => panel.focus?.({ preventScroll: !!inline }),
+         close: requestClose,
+         isClosed: () => closed,
+         offerPlay(resume) {
+diff --git a/src/shared/external-media/protocol/messages.ts b/src/shared/external-media/protocol/messages.ts
+index d279b0141..9aaea2b32 100644
+--- a/src/shared/external-media/protocol/messages.ts
++++ b/src/shared/external-media/protocol/messages.ts
+@@ -2,9 +2,8 @@
+  * The closed message vocabulary spoken between untrusted content and its trusted host.
+  *
+  * One family: the content asks the host to show something beside it, over a private
+- * MessageChannel, and hears back what became of it. There is no second family for
+- * geometry: nothing the host shows is laid over the content, so the content never has to
+- * say where anything is.
++ * MessageChannel, and hears back what became of it. An ordinary embed may include a
++ * rectangle in its own viewport. Only the host knows where the content frame is.
+  *
+  * Everything is a closed enum. An unknown `action` is dropped before any work happens,
+  * so adding a message is a deliberate act rather than an accident of shape.
+@@ -16,7 +15,7 @@ export const PROTOCOL_VERSION = 1;
+ export const MEDIA_TYPE = 'exe-media';
+
+ /** Content → host, over the private port. */
+-export const MEDIA_COMMANDS = ['open', 'play', 'pause', 'seek', 'close'] as const;
++export const MEDIA_COMMANDS = ['open', 'play', 'pause', 'seek', 'close', 'place'] as const;
+
+ /** Host → content, over the private port. */
+ export const MEDIA_EVENTS = ['ready', 'play', 'pause', 'ended', 'timeupdate', 'error', 'closed'] as const;
+@@ -28,6 +27,14 @@ export const MEDIA_EVENTS = ['ready', 'play', 'pause', 'ended', 'timeupdate', 'e
+  */
+ export const DEFERRED_SRC_ATTR = 'data-exe-embed-src';
+
++/** CSS pixels relative to the content viewport, never the trusted page. */
++export interface MediaSlot {
++    left: number;
++    top: number;
++    width: number;
++    height: number;
++}
++
+ export type MediaCommand = (typeof MEDIA_COMMANDS)[number];
+ export type MediaEvent = (typeof MEDIA_EVENTS)[number];
+
+diff --git a/src/shared/external-media/protocol/schemas.ts b/src/shared/external-media/protocol/schemas.ts
+index a982b4155..8687ec651 100644
+--- a/src/shared/external-media/protocol/schemas.ts
++++ b/src/shared/external-media/protocol/schemas.ts
+@@ -13,7 +13,7 @@
+  * (`event.source`), never by `event.origin` — an opaque origin is the string "null".
+  */
+ import { getProvider } from '../providers/registry';
+-import { MEDIA_TYPE, PROTOCOL_VERSION, isMediaCommand, isMediaEvent } from './messages';
++import { MEDIA_TYPE, PROTOCOL_VERSION, isMediaCommand, isMediaEvent, type MediaSlot } from './messages';
+
+ /** Upper bound on any time value, in seconds: ~277 hours. Rejects Infinity and NaN. */
+ const MAX_TIME_SECONDS = 1_000_000;
+@@ -59,13 +59,33 @@ function hasEnvelope(data: unknown, type: string): data is Record<string, unknow
+     return isRecord(data) && data.type === type;
+ }
+
++export function isMediaSlot(value: unknown): value is MediaSlot {
++    return (
++        isRecord(value) &&
++        isFiniteInRange(value.left, -65536, 65536) &&
++        isFiniteInRange(value.top, -65536, 65536) &&
++        isFiniteInRange(value.width, 1, 8192) &&
++        isFiniteInRange(value.height, 1, 8192)
++    );
++}
++
+ /** Validate a content → host media command. */
+ export function validateMediaCommand(data: unknown): boolean {
+     if (!hasEnvelope(data, MEDIA_TYPE)) return false;
+     if (data.v !== PROTOCOL_VERSION) return false;
+     if (!isMediaCommand(data.action)) return false;
+     switch (data.action) {
++        case 'place':
++            return isPlaybackId(data.playbackId) && isMediaSlot(data.slot);
+         case 'open': {
++            if (
++                data.slot !== undefined &&
++                (data.passive !== true ||
++                    data.url !== undefined ||
++                    !isPlaybackId(data.playbackId) ||
++                    !isMediaSlot(data.slot))
++            )
++                return false;
+             if (!(data.start === undefined || data.start === null || isTime(data.start))) return false;
+             if (!hasValidPlaybackId(data)) return false;
+             if (!(data.passive === undefined || typeof data.passive === 'boolean')) return false;
+diff --git a/src/shared/external-media/media/inline-player.ts b/src/shared/external-media/media/inline-player.ts
+new file mode 100644
+index 000000000..468d215fe
+--- /dev/null
++++ b/src/shared/external-media/media/inline-player.ts
+@@ -0,0 +1,50 @@
++import type { MediaSlot } from '../protocol/messages';
++
++/**
++ * Only the trusted iframe determines the clip. The content can position an approved
++ * player inside it, never on a toolbar or the rest of the host page.
++ */
++export function inlinePlayer(frame: HTMLIFrameElement, slot: MediaSlot) {
++    const parent = frame.parentElement;
++    const win = frame.ownerDocument.defaultView;
++    if (!parent || !win?.ResizeObserver) return;
++    const position = parent.style.position;
++    const needsPosition = win.getComputedStyle(parent).position === 'static';
++    if (needsPosition) parent.style.position = 'relative';
++
++    const clip = frame.ownerDocument.createElement('div');
++    clip.className = 'exe-media-clip';
++    clip.style.cssText = 'position:absolute;overflow:clip;contain:paint;pointer-events:none';
++    const mount = frame.ownerDocument.createElement('div');
++    mount.className = 'exe-media-inline';
++    mount.style.cssText = 'position:absolute;overflow:hidden;pointer-events:auto;background:#111;color:white';
++    clip.appendChild(mount);
++    parent.appendChild(clip);
++
++    function fit() {
++        Object.assign(clip.style, {
++            left: `${frame.offsetLeft + frame.clientLeft}px`,
++            top: `${frame.offsetTop + frame.clientTop}px`,
++            width: `${frame.clientWidth}px`,
++            height: `${frame.clientHeight}px`,
++        });
++    }
++    function place({ left, top, width, height }: MediaSlot) {
++        Object.assign(mount.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
++    }
++    fit();
++    place(slot);
++    const resize = new win.ResizeObserver(fit);
++    resize.observe(frame);
++    resize.observe(parent);
++
++    return {
++        mount,
++        place,
++        remove() {
++            resize.disconnect();
++            clip.remove();
++            if (needsPosition) parent.style.position = position;
++        },
++    };
++}

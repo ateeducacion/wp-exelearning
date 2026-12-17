@@ -92,6 +92,7 @@ node_modules
 sftp-config.json
 *.elpx
 
+/assets/js/exe_external_media/verify.mjs
 /stryker.config.json
 /.stryker-tmp/
 /reports/mutation/

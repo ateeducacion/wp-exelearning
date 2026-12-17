@@ -749,8 +749,8 @@ class ContentProxyTest extends WP_UnitTestCase {
 		$hash   = str_repeat( 'a', 40 );
 		$result = $method->invoke( $this->rewriter, $html, $hash, '' );
 
-		$this->assertStringContainsString( 'uploads/exelearning/', $result );
-		$this->assertStringContainsString( 'css/style.css', $result );
+		$this->assertStringContainsString( 'exelearning/v1/content/' . $hash . '/css/style.css', $result );
+		$this->assertStringContainsString( 'rel="stylesheet"', $result );
 	}
 
 	/**
@@ -858,7 +858,7 @@ class ContentProxyTest extends WP_UnitTestCase {
 		$this->request( $this->page_uri( 'index.html' ) );
 		$result = $method->invoke( $this->rewriter, '<link href="css/style.css"><img src="html/frame.html">', str_repeat( 'a', 40 ), 'index.html' );
 
-		$this->assertStringContainsString( 'uploads/exelearning/' . str_repeat( 'a', 40 ) . '/css/style.css', $result );
+		$this->assertStringContainsString( 'exelearning/v1/content/' . str_repeat( 'a', 40 ) . '/css/style.css', $result );
 		$this->assertStringContainsString( 'exelearning/v1/content/' . str_repeat( 'a', 40 ) . '/html/frame.html', $result );
 	}
 
@@ -1252,7 +1252,9 @@ class ContentProxyTest extends WP_UnitTestCase {
 	public function test_rewrite_css_urls_writes_no_html_entities() {
 		$css = $this->rewriter->rewrite_css_urls( 'a{src:url("font.woff?a=1&b=2")}', str_repeat( 'a', 40 ), 'css/style.css' );
 
-		$this->assertStringContainsString( '/css/font.woff?a=1&b=2")', $css );
+		$this->assertStringContainsString( 'font.woff', $css );
+		$this->assertStringContainsString( 'a=1&b=2")', $css );
+		$this->assertStringNotContainsString( '&amp;', $css );
 	}
 
 	/**
@@ -1537,10 +1539,10 @@ class ContentProxyTest extends WP_UnitTestCase {
 		$method = new ReflectionMethod( ExeLearning_Content_Url_Rewriter::class, 'is_proxied_path' );
 		$method->setAccessible( true );
 
-		foreach ( array( 'a.html', 'a.htm', 'a.svg', 'a.xml', 'dir/IMG.SVG', 'x.svg?v=1' ) as $p ) {
+		foreach ( array( 'a.html', 'a.htm', 'a.svg', 'a.xml', 'dir/IMG.SVG', 'x.svg?v=1', 'a.woff2', 'a.xhtml', 'a.vtt', 'a.pdf', 'a.css', 'a.mjs' ) as $p ) {
 			$this->assertTrue( $method->invoke( null, $p ), $p );
 		}
-		foreach ( array( 'a.css', 'a.js', 'a.png', 'a.json', 'a.woff2' ) as $p ) {
+		foreach ( array( 'a.js', 'a.png', 'a.json', 'a.mp4' ) as $p ) {
 			$this->assertFalse( $method->invoke( null, $p ), $p );
 		}
 	}
@@ -1634,18 +1636,17 @@ class ContentProxyTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * With the asset-proxy mode disabled (default), only script-capable
-	 * documents are proxied; ordinary assets are served directly.
+	 * With asset proxying disabled, document and CORS requirements still apply.
 	 */
 	public function test_is_proxied_path_assets_direct_when_disabled() {
 		delete_option( ExeLearning_Content_Proxy::OPTION_PROXY_ASSETS );
 		$method = new ReflectionMethod( ExeLearning_Content_Url_Rewriter::class, 'is_proxied_path' );
 		$method->setAccessible( true );
 
-		foreach ( array( 'a.html', 'a.htm', 'a.svg', 'a.xml' ) as $p ) {
+		foreach ( array( 'a.html', 'a.htm', 'a.svg', 'a.xml', 'a.woff2', 'a.ttf', 'a.vtt', 'a.pdf', 'a.css', 'a.mjs' ) as $p ) {
 			$this->assertTrue( $method->invoke( null, $p ), $p );
 		}
-		foreach ( array( 'a.css', 'a.js', 'a.mjs', 'a.png', 'a.json', 'a.woff2' ) as $p ) {
+		foreach ( array( 'a.js', 'a.png', 'a.json', 'a.mp4' ) as $p ) {
 			$this->assertFalse( $method->invoke( null, $p ), $p );
 		}
 	}
@@ -1668,7 +1669,7 @@ class ContentProxyTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * When disabled, asset URLs in HTML keep pointing at the uploads directory.
+	 * Classic scripts can use uploads directly while stylesheets need font URL rewriting.
 	 */
 	public function test_rewrite_relative_urls_assets_use_uploads_when_disabled() {
 		delete_option( ExeLearning_Content_Proxy::OPTION_PROXY_ASSETS );
@@ -1679,8 +1680,8 @@ class ContentProxyTest extends WP_UnitTestCase {
 		$html   = '<script src="js/app.js"></script><link href="css/main.css" rel="stylesheet">';
 		$result = $method->invoke( $this->rewriter, $html, $hash, '' );
 
-		$this->assertStringContainsString( 'uploads/exelearning/', $result );
-		$this->assertStringNotContainsString( 'exelearning/v1/content/', $result );
+		$this->assertStringContainsString( 'uploads/exelearning/' . $hash . '/js/app.js', $result );
+		$this->assertStringContainsString( 'exelearning/v1/content/' . $hash . '/css/main.css', $result );
 	}
 
 	/**
@@ -1738,7 +1739,11 @@ class ContentProxyTest extends WP_UnitTestCase {
 	 * The interactive video iDevices load their player API from these origins.
 	 */
 	public function test_html_csp_allows_idevice_player_scripts() {
-		$script_src = $this->html_csp_directives()['script-src'];
+		$directives = $this->html_csp_directives();
+		$this->assertSame( explode( ' ', ExeLearning_Content_Proxy::SANDBOX ), $directives['sandbox'] );
+		$this->assertNotContains( 'allow-same-origin', $directives['sandbox'] );
+		$this->assertNotContains( 'allow-popups-to-escape-sandbox', $directives['sandbox'] );
+		$script_src = $directives['script-src'];
 
 		foreach ( array(
 			'https://www.youtube.com',

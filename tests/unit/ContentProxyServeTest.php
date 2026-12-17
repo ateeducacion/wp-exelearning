@@ -19,6 +19,7 @@
  *
  * @covers ExeLearning_Content_Proxy
  * @covers ExeLearning_Content_Url_Rewriter
+ * @covers ExeLearning_Asset_Response
  */
 class ContentProxyServeTest extends WP_UnitTestCase {
 
@@ -89,6 +90,8 @@ class ContentProxyServeTest extends WP_UnitTestCase {
 		);
 
 		$output = $this->serve( 'index.html' );
+		$this->assertStringContainsString( 'exe-external-media-child.min.js', $output );
+		$this->assertLessThan( strpos( $output, '<link' ), strpos( $output, 'exe-external-media-child.min.js' ) );
 
 		$this->assertStringContainsString(
 			ExeLearning_Content_Proxy::get_proxy_url( $this->hash, 'page2.html' ),
@@ -101,7 +104,7 @@ class ContentProxyServeTest extends WP_UnitTestCase {
 			'Images must be linked directly from the uploads directory.'
 		);
 		$this->assertStringContainsString(
-			ExeLearning_Content_Proxy::get_uploads_url( $this->hash, 'css/style.css' ),
+			ExeLearning_Content_Proxy::get_proxy_url( $this->hash, 'css/style.css' ),
 			$output
 		);
 	}
@@ -111,7 +114,7 @@ class ContentProxyServeTest extends WP_UnitTestCase {
 	 * stylesheet lives in, not against the package root.
 	 */
 	public function test_serve_file_resolves_css_urls_against_the_stylesheet_directory() {
-		$this->write( 'css/style.css', 'body{background:url(../images/bg.png)}.i{background:url("icon.svg")}' );
+		$this->write( 'css/style.css', 'body{background:url(../images/bg.png)}.i{background:url("icon.svg")}@font-face{src:url("../fonts/f.woff2")}' );
 
 		$output = $this->serve( 'css/style.css' );
 
@@ -124,6 +127,11 @@ class ContentProxyServeTest extends WP_UnitTestCase {
 			ExeLearning_Content_Proxy::get_proxy_url( $this->hash, 'css/icon.svg' ),
 			$output,
 			'SVG is script-capable and must be routed through the proxy.'
+		);
+		$this->assertStringContainsString(
+			ExeLearning_Content_Proxy::get_proxy_url( $this->hash, 'fonts/f.woff2' ),
+			$output,
+			'Relative font URLs need anonymous CORS even when asset proxying is off.'
 		);
 	}
 
@@ -324,7 +332,9 @@ class ContentProxyServeTest extends WP_UnitTestCase {
 		$html = '<div style="background:url(/theme/bg.png)"></div>';
 		$this->write( 'index.html', $html );
 
-		$this->assertSame( $html, $this->serve( 'index.html' ) );
+		$output = $this->serve( 'index.html' );
+		$this->assertStringStartsWith( '<script', $output );
+		$this->assertStringEndsWith( $html, $output );
 	}
 
 	/**

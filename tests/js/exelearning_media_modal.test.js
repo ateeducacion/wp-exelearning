@@ -50,6 +50,7 @@ let originalMutationObserver;
 let originalWindowOpen;
 
 const STRINGS = {
+	sandbox: 'allow-scripts allow-popups allow-forms allow-downloads',
 	info: 'eXeLearning Info',
 	version: 'Versión:',
 	license: 'Licencia:',
@@ -371,7 +372,7 @@ describe( 'exelearning-media-modal: the grid thumbnail', () => {
 		await vi.advanceTimersByTimeAsync( 50 );
 
 		const iframe = document.querySelector( '.exelearning-preview-wrapper iframe' );
-		expect( iframe.getAttribute( 'sandbox' ) ).toBe( 'allow-scripts allow-same-origin' );
+		expect( iframe.getAttribute( 'sandbox' ) ).toBe( STRINGS.sandbox );
 		expect( iframe.getAttribute( 'referrerpolicy' ) ).toBe( 'no-referrer' );
 		expect( iframe.getAttribute( 'src' ) ).toContain( '_cb=' );
 		expect( document.querySelector( '.attachment' ).classList )
@@ -446,7 +447,7 @@ describe( 'exelearning-media-modal: the grid thumbnail', () => {
 describe( 'exelearning-media-modal: the details panel', () => {
 	it( 'builds the preview, the edit button and the new-tab link in that order', async () => {
 		registerAttachment( 60, {
-			exelearning: previewMetadata( { license: 'CC BY-SA' } ),
+			exelearning: previewMetadata( { license: 'CC BY-SA', viewer_url: '/viewer/abc' } ),
 			exelearningCanEdit: true,
 			exelearningEditUrl: '/wp-admin/admin.php?page=exelearning-editor&attachment_id=60',
 		} );
@@ -460,6 +461,9 @@ describe( 'exelearning-media-modal: the details panel', () => {
 		expect( order[ 0 ] ).toContain( 'thumbnail' );
 		expect( order[ 1 ] ).toContain( 'exelearning-edit-button' );
 		expect( order[ 2 ] ).toContain( 'exelearning-preview-link' );
+		const link = details.querySelector( '.exelearning-preview-link a' );
+		expect( link.getAttribute( 'href' ) ).toBe( '/viewer/abc' );
+		expect( link.rel ).toBe( 'noopener noreferrer' );
 		expect( order[ 3 ] ).toContain( 'exelearning-metadata' );
 		expect( details.querySelector( '.exelearning-preview-container iframe' ) ).not.toBeNull();
 	} );

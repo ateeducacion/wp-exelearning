@@ -39,7 +39,7 @@ const config = {
 			// stay chromium-only (they exercise the editor, not cross-browser
 			// rendering). This is what proves the embeds render in Firefox too.
 			name: 'firefox',
-			testMatch: /shortcode-viewer\.spec\.js/,
+			testMatch: /(?:shortcode-viewer|opaque-preview)\.spec\.js/,
 			use: {
 				browserName: 'firefox',
 			},

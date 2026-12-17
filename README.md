@@ -16,7 +16,7 @@ Try eXeLearning instantly in your browser using WordPress Playground! Note that 
 
 <a href="https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/exelearning/wp-exelearning/refs/heads/main/blueprint.json"><img src=".github/playground-preview-button.svg" alt="Preview in WordPress Playground" width="224"></a>
 
-> ℹ️ The embedded eXeLearning editor is fetched from the shared eXeLearning release and unpacked into the plugin automatically when the Playground boots, so the editor works out of the box. No manual installation is needed; all other plugin features (ELPX upload, shortcode, Gutenberg block, preview) also work normally.
+> Playground downloads the bundled editor when it starts. Its service worker may not serve assets in opaque frames. Check interactive playback in a regular WordPress installation.
 
 ## Features
 
@@ -90,6 +90,15 @@ all attributes, and examples.
 - Go to **Media > Library** to see all uploaded files
 - ELPX files display metadata including license, language, and resource type
 - Click on an ELPX file to preview its content
+
+### Preview isolation
+
+Published packages run author and theme scripts in a sandbox with an opaque origin.
+Supported external videos open in place on click. Use **Open in new tab** in the Media Library
+for a standalone player. Package storage is temporary. On servers that ignore `.htaccess`,
+block direct access to extracted documents before publishing untrusted material.
+See [serving content and testing the viewer](docs/preview-serving-contract.md) for deployment
+checks, editor compatibility and the source of the shared player.
 
 ### Managing styles
 

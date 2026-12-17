@@ -182,6 +182,7 @@ class ExeLearning_Media_Library {
 				'exelearning-media-modal',
 				'exelearningMediaStrings',
 				array(
+					'sandbox'       => ExeLearning_Content_Proxy::SANDBOX,
 					'info'          => __( 'eXeLearning Info', 'exelearning' ),
 					'version'       => __( 'Version:', 'exelearning' ),
 					'sourceFile'    => '(' . __( 'source file', 'exelearning' ) . ')',
@@ -255,6 +256,7 @@ class ExeLearning_Media_Library {
 			// Only include preview_url if the file has index.html (version 3 files).
 			if ( '1' === $has_preview ) {
 				$response['exelearning']['preview_url'] = ExeLearning_Content_Proxy::get_proxy_url( $extracted_hash );
+				$response['exelearning']['viewer_url']  = rest_url( 'exelearning/v1/viewer/' . $extracted_hash );
 			}
 		}
 
@@ -320,10 +322,11 @@ class ExeLearning_Media_Library {
 			if ( '1' === $has_preview ) {
 				$preview_url = ExeLearning_Content_Proxy::get_proxy_url( $directory );
 
-				echo '<div style="width: 100%; height: 600px; overflow: auto; margin-bottom: 15px;">';
-				echo '<iframe src="' . esc_url( $preview_url ) . '" style="width: 100%; height: 100%; border: none;" sandbox="allow-scripts allow-same-origin allow-popups allow-downloads" referrerpolicy="no-referrer"></iframe>';
+				wp_enqueue_script( 'exelearning-embed' );
+				echo '<div data-exe-player style="position: relative; width: 100%; height: 600px; overflow: auto; margin-bottom: 15px;">';
+				echo '<iframe src="' . esc_url( $preview_url ) . '" style="width: 100%; height: 100%; border: none;" sandbox="' . esc_attr( ExeLearning_Content_Proxy::SANDBOX ) . '" referrerpolicy="no-referrer"></iframe>';
 				echo '</div>';
-				echo '<p><a href="' . esc_url( $preview_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open in new tab', 'exelearning' ) . '</a></p>';
+				echo '<p><a href="' . esc_url( rest_url( 'exelearning/v1/viewer/' . $directory ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open in new tab', 'exelearning' ) . '</a></p>';
 			} else {
 				echo '<div style="padding: 20px; background: #fff3cd; border: 1px solid #ffc107; border-radius: 4px; margin-bottom: 15px;">';
 				echo '<p><strong>' . esc_html__( 'No preview available', 'exelearning' ) . '</strong></p>';

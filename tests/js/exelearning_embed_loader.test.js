@@ -95,6 +95,14 @@ afterEach( () => {
 } );
 
 describe( 'exelearning-embed-loader: a frame that finished before the loader bound', () => {
+	it( 'respects the load marker even when the frame is opaque', async () => {
+		const wrap = buildEmbed( { throws: true } );
+		wrap.querySelector( 'iframe' ).dataset.exeLoaded = '1';
+		await runLoader();
+		observers[ 0 ].intersect();
+		expect( wrap.classList.contains( 'is-loading' ) ).toBe( false );
+	} );
+
 	it( 'never covers an embed whose document already loaded', async () => {
 		const wrap = buildEmbed( { readyState: 'complete', href: 'http://example.test/embed.html' } );
 

@@ -176,7 +176,9 @@ class ElpUploadBlockTest extends WP_UnitTestCase {
 
 		$result = $this->block->render_block( array( 'attachmentId' => $attachment_id ) );
 
-		$this->assertStringContainsString( 'sandbox=', $result );
+		$this->assertStringContainsString( 'sandbox="' . ExeLearning_Content_Proxy::SANDBOX . '"', $result );
+		$this->assertStringNotContainsString( 'allow-same-origin', $result );
+		$this->assertStringContainsString( 'data-exe-player', $result );
 		$this->assertStringContainsString( 'allow-scripts', $result );
 		// The package's own .elpx download button must be able to save its file.
 		$this->assertStringContainsString( 'allow-downloads', $result );

@@ -35,17 +35,16 @@
 	 * asking the frame directly it would look unloaded forever and the spinner would
 	 * cover finished content until the backstop expired.
 	 *
-	 * The embed is same-origin (the REST content proxy on this host) and keeps
-	 * allow-same-origin in its sandbox, so its document is readable. The about:blank
-	 * test is what makes reading it safe: a lazy frame whose fetch has NOT started
-	 * yet also reports readyState 'complete', on the placeholder document it was
-	 * created with. Treating that as loaded would suppress the spinner in exactly the
-	 * case it exists for.
+	 * Opaque frames mark their own element from the host's load handler.
+	 * The document check is only for cached markup from previous releases.
 	 *
 	 * @param {HTMLIFrameElement} iframe The embed frame.
 	 * @return {boolean} True only when a real document has finished loading.
 	 */
 	function hasAlreadyLoaded( iframe ) {
+		if ( iframe.dataset.exeLoaded ) {
+			return true;
+		}
 		try {
 			var doc = iframe.contentDocument;
 			return !! doc &&

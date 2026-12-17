@@ -106,8 +106,7 @@ class ExeLearning_Content_Url_Rewriter {
 	/**
 	 * Rewrite relative url() references in a package CSS file.
 	 *
-	 * SVG must go through the proxy (direct uploads access to .svg is blocked);
-	 * other assets are served directly.
+	 * Font requests need anonymous CORS and SVG needs the document policy.
 	 *
 	 * @param string $css       CSS content.
 	 * @param string $hash      Content hash.
@@ -400,8 +399,9 @@ class ExeLearning_Content_Url_Rewriter {
 		$clean_path = strtok( $path, '?#' );
 		$extension  = strtolower( pathinfo( $clean_path, PATHINFO_EXTENSION ) );
 
-		// Script-capable documents are always proxied for hardened headers.
-		if ( in_array( $extension, array( 'html', 'htm', 'svg', 'xml' ), true ) ) {
+		// Route CSS through the rewriter so relative fonts and SVGs also get
+		// the CORS and document policies required by an opaque frame.
+		if ( in_array( $extension, array( 'html', 'htm', 'xhtml', 'svg', 'xml', 'pdf', 'css', 'mjs', 'woff', 'woff2', 'ttf', 'otf', 'eot', 'vtt' ), true ) ) {
 			return true;
 		}
 

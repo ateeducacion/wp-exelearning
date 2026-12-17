@@ -18,7 +18,7 @@
 // The block is registered once for the file: registerBlockType refuses a name
 // that is already taken, and the module registers on import.
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const path = require( 'path' );
 const { pathToFileURL } = require( 'url' );
@@ -116,6 +116,8 @@ afterEach( () => {
 	delete window.wpExeDownloadConfig;
 	delete window.wpExeDownload;
 	delete window.ExeLearningEditor;
+	delete window.exeLearningBlockEditor;
+	delete window.exeExternalMediaHost;
 } );
 
 /**
@@ -610,123 +612,59 @@ describe( 'elp-upload: formats that need the editor installed', () => {
 	} );
 } );
 
-describe( 'elp-upload: the teacher-layer selector in the preview', () => {
-	// The preview iframe is same-origin, so the block hides the editor's own
-	// teacher-mode toggler by injecting a stylesheet into it rather than
-	// reloading the preview. Getting this wrong shows authors a control the
-	// published page will not have.
-	const WITH_PREVIEW = {
+describe( 'elp-upload: opaque preview', () => {
+	const preview = {
 		attachmentId: 42,
 		url: 'http://example.test/curso.elpx',
 		title: 'Mi curso',
 		hasPreview: true,
 		previewUrl: 'http://example.test/preview/index.html',
 	};
+	const sandbox = 'allow-scripts allow-popups allow-forms allow-downloads';
 
-	const STYLE_ID = 'exelearning-teacher-mode-style';
-
-	/**
-	 * Give the preview iframe a document the block can write into.
-	 *
-	 * The suite runs with happy-dom's iframe page loading disabled (no unit test
-	 * should fetch anything), which leaves contentDocument null. A detached
-	 * HTML document is the same shape the real same-origin preview exposes.
-	 *
-	 * @param {HTMLElement} iframe The preview iframe.
-	 * @return {Document} The attached document.
-	 */
-	function attachPreviewDocument( iframe ) {
-		const doc = document.implementation.createHTMLDocument( 'preview' );
-		const win = { onbeforeunload: null };
-		Object.defineProperty( iframe, 'contentDocument', { configurable: true, value: doc } );
-		Object.defineProperty( iframe, 'contentWindow', { configurable: true, value: win } );
-		return doc;
-	}
-
-	/**
-	 * Render with a preview whose document the block can reach, and apply.
-	 *
-	 * @param {Object} attributes Block attributes.
-	 * @return {Object} The iframe, its document and the render result.
-	 */
-	function renderWithPreview( attributes ) {
-		const result = renderEdit( { ...WITH_PREVIEW, ...attributes } );
-		const iframe = result.container.querySelector( 'iframe' );
-		const doc = attachPreviewDocument( iframe );
-		// The effect bound a load handler on mount; the preview "loading" is what
-		// re-runs it now that the document exists.
-		fireEvent.load( iframe );
-		return { ...result, iframe, doc };
-	}
-
-	it( 'hides the toggler while the teacher layer is off', () => {
-		const { doc } = renderWithPreview( { teacherModeVisible: false } );
-
-		const style = doc.getElementById( STYLE_ID );
-		expect( style ).not.toBeNull();
-		expect( style.textContent ).toContain( 'visibility: hidden' );
-		expect( style.textContent ).toContain( 'teacher-mode-toggler-wrapper' );
+	beforeEach( () => {
+		window.exeLearningBlockEditor = { sandbox };
 	} );
 
-	it( 'leaves the toggler alone once the teacher layer is on', () => {
-		const { doc } = renderWithPreview( { teacherModeVisible: true } );
-
-		expect( doc.getElementById( STYLE_ID ) ).toBeNull();
+	it( 'keeps the teacher selector hidden by default and cannot show a leave-site dialog', () => {
+		const { container } = renderEdit( preview );
+		const frame = container.querySelector( 'iframe' );
+		expect( frame.getAttribute( 'src' ) ).toBe( preview.previewUrl );
+		expect( frame.getAttribute( 'sandbox' ) ).toBe( sandbox );
+		expect( frame.getAttribute( 'sandbox' ) ).not.toMatch( /allow-same-origin|allow-modals/ );
+		expect( frame.getAttribute( 'referrerpolicy' ) ).toBe( 'no-referrer' );
 	} );
 
-	it( 'removes the stylesheet when the author turns the layer on', () => {
-		const { doc, rerender } = renderWithPreview( { teacherModeVisible: false } );
-		expect( doc.getElementById( STYLE_ID ) ).not.toBeNull();
+	it( 'sends the teacher setting in the package URL and removes it when disabled', () => {
+		const props = { ...preview, teacherModeVisible: true, previewUrl: preview.previewUrl + '?page=4#lesson' };
+		const { container, rerender } = renderEdit( props );
+		const frame = container.querySelector( 'iframe' );
+		expect( frame.src ).toBe( preview.previewUrl + '?page=4&exe-teacher=1#lesson' );
+		Object.defineProperty( frame, 'contentDocument', { get() { throw new Error( 'opaque' ); } } );
+		rerender( element.createElement( blockType.edit, {
+			attributes: { ...props, teacherModeVisible: false },
+			setAttributes() {},
+		} ) );
+		expect( frame.src ).toBe( props.previewUrl );
+	} );
 
-		rerender(
-			element.createElement( blockType.edit, {
-				attributes: {
-					...WITH_PREVIEW,
-					height: 600,
-					align: 'none',
-					showDownload: false,
-					fullscreen: false,
-					downloadFormats: [ 'elpx' ],
-					teacherModeVisible: true,
-				},
-				setAttributes: ( update ) => attributeUpdates.push( update ),
-				isSelected: true,
-			} )
+	it( 'keeps the sandbox attribute when the WordPress configuration is missing', () => {
+		delete window.exeLearningBlockEditor;
+		const { container } = renderEdit( preview );
+		expect( container.querySelector( 'iframe' ).getAttribute( 'sandbox' ) ).toBe( '' );
+	} );
+
+	it( 'attaches to the rendered frame and releases its player on unmount', () => {
+		const detach = vi.fn();
+		const attach = vi.fn( () => ( { detach } ) );
+		window.exeExternalMediaHost = { attach };
+		const { container, unmount } = renderEdit( preview );
+		expect( attach ).toHaveBeenCalledWith(
+			container.querySelector( 'iframe' ),
+			{ inline: true, policy: { strict: true } }
 		);
-
-		expect( doc.getElementById( STYLE_ID ) ).toBeNull();
-	} );
-
-	it( 'injects the stylesheet only once however often the preview reloads', () => {
-		const { doc, iframe } = renderWithPreview( { teacherModeVisible: false } );
-
-		fireEvent.load( iframe );
-		fireEvent.load( iframe );
-
-		expect( doc.querySelectorAll( '#' + STYLE_ID ) ).toHaveLength( 1 );
-	} );
-
-	it( 'stops the preview from raising a leave-site prompt', () => {
-		// An unsaved-changes dialog from the preview would trap the author in the
-		// editor, so the block neutralises the handler and locks the property.
-		const { iframe } = renderWithPreview( { teacherModeVisible: false } );
-
-		iframe.contentWindow.onbeforeunload = () => 'stay?';
-
-		expect( iframe.contentWindow.onbeforeunload ).toBeNull();
-	} );
-
-	it( 'survives a preview it is not allowed to read', () => {
-		const result = renderEdit( { ...WITH_PREVIEW, teacherModeVisible: false } );
-		const iframe = result.container.querySelector( 'iframe' );
-		Object.defineProperty( iframe, 'contentDocument', {
-			configurable: true,
-			get() {
-				throw new Error( 'cross-origin' );
-			},
-		} );
-
-		expect( () => fireEvent.load( iframe ) ).not.toThrow();
+		unmount();
+		expect( detach ).toHaveBeenCalledTimes( 1 );
 	} );
 } );
 
@@ -749,11 +687,11 @@ describe( 'elp-upload: the fullscreen button', () => {
 		expect( screen.queryByLabelText( 'View fullscreen' ) ).toBeNull();
 	} );
 
-	it( 'takes the preview iframe fullscreen', () => {
+	it( 'takes the preview with its player fullscreen', () => {
 		const { container } = renderEdit( WITH_PREVIEW );
-		const iframe = container.querySelector( '.exelearning-block-preview iframe' );
+		const player = container.querySelector( '.exelearning-block-preview iframe' ).parentElement;
 		let requested = 0;
-		iframe.requestFullscreen = () => {
+		player.requestFullscreen = () => {
 			requested++;
 		};
 
@@ -764,10 +702,10 @@ describe( 'elp-upload: the fullscreen button', () => {
 
 	it( 'falls back to the vendor-prefixed APIs', () => {
 		const { container } = renderEdit( WITH_PREVIEW );
-		const iframe = container.querySelector( '.exelearning-block-preview iframe' );
+		const player = container.querySelector( '.exelearning-block-preview iframe' ).parentElement;
 		let requested = 0;
-		iframe.requestFullscreen = undefined;
-		iframe.webkitRequestFullscreen = () => {
+		player.requestFullscreen = undefined;
+		player.webkitRequestFullscreen = () => {
 			requested++;
 		};
 

@@ -1,0 +1,17 @@
+{
+    "libraryVersion": "1.1.0",
+    "protocolVersion": 1,
+    "buildHash": "92302fbeee3fba89ff285e32d360c6bbbd42d5c3f382f89aa1ce72296883735c",
+    "files": {
+        "child": {
+            "path": "exe-external-media-child.min.js",
+            "sha256": "b69e4f9897eae9f11d4be859a8e7b6ca87ad72966fd366fcbb674662b9a50aa2",
+            "bytes": 18341
+        },
+        "host": {
+            "path": "exe-external-media-host.min.js",
+            "sha256": "0748421a30ab86abb0916150f51cdca6708fb47a04189e1b2b22ca1fb8ff67dd",
+            "bytes": 22683
+        }
+    }
+}

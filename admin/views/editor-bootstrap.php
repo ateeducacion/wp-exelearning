@@ -108,6 +108,19 @@ $exelearning_theme_registry_override = class_exists( 'ExeLearning_Styles_Service
 		'fallbackTheme'      => 'base',
 	);
 
+// The editor resolves snapshot assets relative to index.html. Query-style
+// REST URLs cannot preserve that directory, so leave this transport disabled.
+$exelearning_snapshot = null;
+if ( $exelearning_attachment_id && get_option( 'permalink_structure' ) ) {
+	$exelearning_management = 'exelearning/v1/preview-session/' . (int) $exelearning_attachment_id;
+	$exelearning_snapshot   = array(
+		'managementUrl'     => rest_url( $exelearning_management ),
+		'servingBaseUrl'    => rest_url( 'exelearning/v1/preview/' ),
+		'deleteUrlTemplate' => rest_url( $exelearning_management . '/' ) . '{previewId}',
+		'managementHeaders' => array( 'X-WP-Nonce' => $exelearning_nonce ),
+	);
+}
+
 // Inject WordPress configuration BEFORE the closing </head> tag.
 $exelearning_wp_config_script = sprintf(
 	'
@@ -190,6 +203,7 @@ $exelearning_wp_config_script = sprintf(
             initialProjectUrl: window.__WP_EXE_CONFIG__.elpUrl || null,
             parentOrigin: window.location.origin,
             trustedOrigins: [window.location.origin],
+            previewSnapshot: %s,
             hideUI: {
                 fileMenu: true,
                 saveButton: true,
@@ -473,7 +487,8 @@ $exelearning_wp_config_script = sprintf(
 	$exelearning_user_id,
 	wp_json_encode( $exelearning_editor_base_url ),
 	wp_json_encode( $exelearning_i18n ),
-	wp_json_encode( $exelearning_theme_registry_override )
+	wp_json_encode( $exelearning_theme_registry_override ),
+	wp_json_encode( $exelearning_snapshot )
 );
 
 // WordPress-specific styles.

@@ -221,9 +221,9 @@ class ShortcodesTest extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'sandbox=', $result );
 		$this->assertStringContainsString( 'allow-scripts', $result );
-		// allow-same-origin is required for the eXeLearning viewer (a same-origin
-		// app) to render inside the iframe.
-		$this->assertStringContainsString( 'allow-same-origin', $result );
+		$this->assertStringNotContainsString( 'allow-same-origin', $result );
+		$this->assertStringNotContainsString( 'allow-popups-to-escape-sandbox', $result );
+		$this->assertStringContainsString( 'data-exe-player', $result );
 		// allow-modals is intentionally NOT granted so the preview cannot raise
 		// "Leave site?" dialogs.
 		$this->assertStringNotContainsString( 'allow-modals', $result );
@@ -377,7 +377,7 @@ class ShortcodesTest extends WP_UnitTestCase {
 
 		$result = $this->shortcodes->display_exelearning( array( 'id' => $attachment_id ) );
 
-		$this->assertStringContainsString( 'sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"', $result );
+		$this->assertStringContainsString( 'sandbox="allow-scripts allow-popups allow-forms allow-downloads"', $result );
 	}
 
 	/**
