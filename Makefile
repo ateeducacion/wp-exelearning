@@ -394,6 +394,9 @@ setup-tests-env:
 test-e2e: start-if-not-running setup-tests-env
 	WP_BASE_URL=http://localhost:8889 npm run test:e2e -- $(ARGS)
 
+test-editor-preview: check-editor-viewer
+	$(MAKE) test-e2e ARGS="opaque-preview.spec.js -g 'previews unsaved'"
+
 test-e2e-visual: start-if-not-running setup-tests-env
 	WP_BASE_URL=http://localhost:8889 npm run test:e2e -- --ui
 
@@ -583,20 +586,26 @@ package-translations: mo l10n-php json
 		exit 1; \
 	fi
 
+# Only distribute an editor with the isolated viewer and the same player as the plugin.
+.PHONY: check-editor-viewer
+check-editor-viewer:
+	@for page in dist/static/index.html dist/static/app/preview.html; do \
+		if [ ! -f "$$page" ] || [ ! -r "$$page" ] || [ ! -s "$$page" ]; then \
+			echo "Missing or unreadable $$page. Build a compatible editor with 'make build-editor'." >&2; \
+			exit 1; \
+		fi; \
+	done
+	@for file in exe-external-media.manifest.json exe-external-media-host.min.js exe-external-media-child.min.js; do \
+		cmp -s "assets/js/exe_external_media/$$file" "dist/static/app/common/exe_external_media/dist/$$file" || { \
+			echo "Editor and WordPress viewer builds differ or lack $$file. Use the matching editor build." >&2; \
+			exit 1; \
+		}; \
+	done
+
 # Generate the exelearning-X.X.X.zip package
-package: package-translations
+package: check-editor-viewer package-translations
 	@if [ -z "$(VERSION)" ]; then \
 		echo "Error: No version specified. Usage: 'make package VERSION=1.2.3'"; \
-		exit 1; \
-	fi
-	@# The embedded editor is a release artifact (ADR-72-01): never produce a
-	@# package without a valid bundled editor.
-	@if [ ! -r dist/static/index.html ]; then \
-		echo "Error: dist/static/index.html is missing or unreadable. Build the editor with 'make build-editor' before packaging." >&2; \
-		exit 1; \
-	fi
-	@if [ ! -d dist/static/app ] && [ ! -d dist/static/libs ] && [ ! -d dist/static/files ]; then \
-		echo "Error: dist/static/ is missing the expected editor asset directories (app/, libs/ or files/)." >&2; \
 		exit 1; \
 	fi
 	@if [ ! -f .editor-version ] || [ -z "$$(tr -d '[:space:]' < .editor-version)" ]; then \
@@ -674,6 +683,7 @@ help:
 	@echo "  test-mutation      - Run Infection mutation testing (same requirement). ARGS=<paths or options>"
 	@echo ""
 	@echo "  test-e2e           - Run E2E tests (non-interactive)"
+	@echo "  test-editor-preview - Check the paired editor and preview unsaved content in WordPress"
 	@echo "  test-e2e-visual    - Run E2E tests with visual test UI"
 	@echo ""
 	@echo "Translations:"

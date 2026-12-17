@@ -177,6 +177,14 @@ class EditorBootstrapPageTest extends WP_UnitTestCase {
 		$this->assertFalse( $this->editor->build_bootstrap_page( $this->make_elpx() ) );
 	}
 
+	/** An old editor must never receive an attachment or the WordPress nonce. */
+	public function test_no_page_is_built_with_a_legacy_editor() {
+		ExeLearning_Bundle_Fixture::delete( 'app/preview.html' );
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+
+		$this->assertFalse( $this->editor->build_bootstrap_page( $this->make_elpx() ) );
+	}
+
 	/**
 	 * That refusal points at the settings screen, which is where the missing
 	 * bundle is explained.

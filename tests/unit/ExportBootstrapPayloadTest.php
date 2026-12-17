@@ -212,6 +212,20 @@ class ExportBootstrapPayloadTest extends WP_UnitTestCase {
 		$method->invoke( $this->bootstrap );
 	}
 
+	/** A direct export request must reject an editor with legacy preview privileges. */
+	public function test_export_rejects_an_incompatible_editor() {
+		ExeLearning_Bundle_Fixture::create();
+		ExeLearning_Bundle_Fixture::delete( 'app/preview.html' );
+		$_GET = array(
+			'exe_export'    => '1',
+			'attachment_id' => (string) $this->make_elpx_attachment(),
+		);
+
+		$this->expectException( WPDieException::class );
+		$this->expectExceptionMessage( esc_html__( 'Static eXeLearning editor not installed.', 'exelearning' ) );
+		$this->bootstrap->build_page();
+	}
+
 	/**
 	 * With the bundle in place the template is read from disk as an HTML
 	 * document ready to be patched.
