@@ -346,7 +346,7 @@ The plugin also exposes a few low-level configuration filters used as safety lim
 |--------|---------|---------|
 | `exelearning_max_extract_files` | `10000` | Maximum number of files allowed in an ELPX archive. |
 | `exelearning_max_extract_bytes` | `1073741824` (1 GB) | Maximum uncompressed extraction size. |
-| `exelearning_preview_max_files` | `10000` | Maximum entries per hosted editor preview ZIP. Set the initial value with `EXELEARNING_PREVIEW_MAX_FILES`. |
+| `exelearning_preview_max_files` | `10000` | Maximum files and directories per hosted editor preview ZIP, including implicit parents. Set the initial value with `EXELEARNING_PREVIEW_MAX_FILES`. |
 | `exelearning_preview_max_bytes` | `1073741824` (1 GiB) | Maximum uncompressed preview size. Set the initial value with `EXELEARNING_PREVIEW_MAX_BYTES`. Non-positive results for either preview limit restore its default. |
 | `exelearning_styles_max_zip_size` | `20 MB` | Maximum uploaded style ZIP size. |
 | `exelearning_content_origin` | `''` | Origin URL used when serving extracted content. |

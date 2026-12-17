@@ -48,13 +48,14 @@ class ExeLearning_Preview_Zip_Inspector {
 	}
 
 	/**
-	 * Test a decoded asset path.
+	 * Test a read from an existing snapshot. Unix snapshots may predate the ban on question marks.
 	 *
 	 * @param string $path Relative path.
 	 * @return bool
 	 */
 	public static function safe_path( $path ) {
-		return PreviewArchive::safePath( $path );
+		$allow_question_mark = '/' === DIRECTORY_SEPARATOR;
+		return PreviewArchive::safePath( $path, $allow_question_mark );
 	}
 
 	/**

@@ -48,9 +48,13 @@ assets, including fonts referenced by CSS. Images and large media can still use 
 static file path. The proxy supports single byte ranges, validators and streaming.
 The Content Delivery runtime validates preview ZIPs before publication, checks actual file
 sizes and CRCs, and leaves WordPress in charge of forbidden paths and snapshot ownership.
+The entry limit counts each file and directory once, including implicit parent directories.
+New previews require portable names. A replacement ZIP containing `what?.txt` is refused and
+the existing snapshot remains available. On Unix, `what%3F.txt` still reads a literal
+`what?.txt` in an older snapshot, subject to the same access and containment checks.
 
 The PHP files in `includes/vendor/content-delivery` come from
-[Content Delivery a546f8ce3](https://github.com/ateeducacion/exelearning-content-delivery/tree/a546f8ce35143ecff3b2d3c6be939f8d73f02844).
+[Content Delivery 20816de47](https://github.com/ateeducacion/exelearning-content-delivery/tree/20816de47e93c0829cede02117f828d9fafc45d7).
 From that checkout, set `PLUGIN` to the absolute plugin directory and run
 
 ```sh

@@ -11,6 +11,7 @@ const { resolve } = require('node:path');
 const source = 'https://raw.githubusercontent.com/ateeducacion/elpx-test-corpus/63578decd28e2dac6c231321f4cd5fbb53884125/corpus/valid/preview-isolation.elpx';
 const digest = 'e43d1ae95d66b293f644d8e347b0355686e1a8c1f067e348fac5f28b75dc3233';
 const fixture = resolve(__dirname, '../fixtures/preview-isolation.elpx');
+const youtube = /^https:\/\/(?:[a-z0-9-]+\.)?youtube(?:-nocookie)?\.com\//i;
 let studio;
 
 function wp(...args) {
@@ -55,9 +56,9 @@ async function checkPackage(frame) {
 
 for (const surface of ['shortcode', 'block', 'viewer']) {
 	test('isolates Signal Studio and plays in place in the ' + surface, async ({ page }) => {
-		const providers = [];
-		await page.route('https://**', route => {
-			providers.push(new URL(route.request().url()).hostname);
+		let requested = false;
+		await page.route(youtube, route => {
+			requested = true;
 			return route.fulfill({ contentType: 'text/html', body: 'Test provider' });
 		});
 		const url = surface === 'viewer' ? '/wp-json/exelearning/v1/viewer/' + studio.hash : '/?page_id=' + studio.pages[surface];
@@ -75,7 +76,7 @@ for (const surface of ['shortcode', 'block', 'viewer']) {
 		const slot = doc.locator('[data-exe-embed-facade]').first();
 		const play = slot.locator('button').first();
 		await expect(play).toBeVisible();
-		expect(providers.filter(host => host.includes('youtube'))).toEqual([]);
+		expect(requested).toBe(false);
 		await play.click();
 		const player = page.locator('.exe-media-inline');
 		await expect(player.locator('iframe')).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/aqz-KE-bpKQ/);
@@ -94,7 +95,18 @@ for (const surface of ['shortcode', 'block', 'viewer']) {
 		}
 		if (surface !== 'viewer') await page.evaluate(() => document.exitFullscreen());
 		await slot.evaluate(el => el.scrollIntoView({block: 'center', behavior: 'instant'}));
-		await expect(player.locator('.exe-media-panel__bar')).toHaveCount(0);
+		// Exercise the real provider event bridge. Only an unavailable video gets the fallback links.
+		const provider = player.locator('iframe').contentFrame().locator('body');
+		await expect(provider).toHaveText('Test provider');
+		const report = (event, info) => provider.evaluate((_, data) => {
+			parent.postMessage(JSON.stringify(data.message), data.origin);
+		}, { message: { event, info }, origin: new URL(page.url()).origin });
+		const bar = player.locator('.exe-media-panel__bar');
+		await expect(bar).toHaveCount(0);
+		await report('onError', 150);
+		await expect(bar.locator('a')).toHaveAttribute('href', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ');
+		await report('onStateChange', 1);
+		await expect(bar).toHaveCount(0);
 		await player.locator('.exe-media-panel').press('Escape');
 		await expect(player).toHaveCount(0);
 		await expect(play).toBeEnabled();
@@ -103,7 +115,7 @@ for (const surface of ['shortcode', 'block', 'viewer']) {
 
 test('the block editor hosts playback inside its own canvas', async ({ page }) => {
 	await login(page);
-	await page.route('https://**', route => route.fulfill({ contentType: 'text/html', body: 'Test provider' }));
+	await page.route(youtube, route => route.fulfill({ contentType: 'text/html', body: 'Test provider' }));
 	await page.goto('/wp-admin/post.php?post=' + studio.pages.block + '&action=edit');
 	await page.waitForFunction(() => window.wp?.data?.select('core/block-editor')?.getBlocks()?.length);
 	await page.evaluate(() => {
@@ -121,7 +133,9 @@ test('the block editor hosts playback inside its own canvas', async ({ page }) =
 	await play.scrollIntoViewIfNeeded();
 	await expect(play).toBeInViewport();
 	await play.click();
-	await expect(editor.locator('.exe-media-inline iframe')).toHaveAttribute('src', /youtube-nocookie\.com\/embed\/aqz-KE-bpKQ/);
+	const player = editor.locator('.exe-media-inline iframe');
+	await expect(player).toHaveAttribute('src', /youtube-nocookie\.com\/embed\/aqz-KE-bpKQ/);
+	await expect(player.contentFrame().locator('body')).toHaveText('Test provider');
 });
 
 test('the Media Library opens an independent viewer tab', async ({ page }) => {

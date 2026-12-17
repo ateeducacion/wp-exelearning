@@ -131,6 +131,7 @@ class PreviewSnapshotStoreTest extends WP_UnitTestCase {
 		$this->assertTrue( ExeLearning_Asset_Response::if_none_match_matches( '"zzz", "abc"', 'abc' ) );
 		$this->assertTrue( ExeLearning_Asset_Response::if_none_match_matches( '*', 'abc' ) );
 		$this->assertFalse( ExeLearning_Asset_Response::if_none_match_matches( '"zzz"', 'abc' ) );
+		$this->assertFalse( ExeLearning_Asset_Response::if_none_match_matches( '"a,*,b"', 'abc' ) );
 		$this->assertFalse( ExeLearning_Asset_Response::if_none_match_matches( '', 'abc' ) );
 	}
 
@@ -159,6 +160,27 @@ class PreviewSnapshotStoreTest extends WP_UnitTestCase {
 		$this->assertWPError( $error );
 		$this->assertSame( 'invalid_preview_path', $error->get_error_code() );
 		$this->assertSame( 'ok', file_get_contents( $store->get( $id, 'index.html' )['path'] ) );
+	}
+
+	/** A rejected upload leaves an older question-mark filename readable on Unix. */
+	public function test_question_marks_are_read_only() {
+		$store = new ExeLearning_Preview_Snapshot_Store( $this->root );
+		$id    = $store->replace( 7, 42, $this->zip( array( 'index.html' => 'ok' ) ) );
+		if ( '/' === DIRECTORY_SEPARATOR ) {
+			file_put_contents( dirname( $store->get( $id, 'index.html' )['path'] ) . '/what?.txt', 'old' );
+		}
+
+		$zip   = $this->zip( array( 'index.html' => 'new', 'what?.txt' => 'new' ) );
+		$error = $store->replace( 7, 42, $zip, $id );
+		$this->assertWPError( $error );
+		$this->assertSame( 'invalid_preview_path', $error->get_error_code() );
+		$this->assertSame( 'ok', file_get_contents( $store->get( $id, 'index.html' )['path'] ) );
+		if ( '/' === DIRECTORY_SEPARATOR ) {
+			$file = $store->get( $id, 'what%3F.txt' );
+			$this->assertNotNull( $file );
+			$this->assertSame( 'old', file_get_contents( $file['path'] ) );
+			$this->assertNull( $store->get( $id, 'what.txt' ) );
+		}
 	}
 
 	/** Reject unsafe entries before writing any package files. */
@@ -206,6 +228,23 @@ class PreviewSnapshotStoreTest extends WP_UnitTestCase {
 		$this->assertWPError( $too_big );
 		$this->assertSame( 'preview_too_large', $too_big->get_error_code() );
 		remove_filter( 'exelearning_preview_max_bytes', $bytes );
+	}
+
+	/** Implicit parent folders count against the site's limit just like listed directories. */
+	public function test_implicit_folders_count_towards_the_limit() {
+		$limit = static function () {
+			return 2;
+		};
+		$store = new ExeLearning_Preview_Snapshot_Store( $this->root );
+		$zip   = $this->zip( array( 'index.html' => 'ok', 'media/clip.mp4' => 'data' ) );
+		add_filter( 'exelearning_preview_max_files', $limit );
+		try {
+			$error = $store->replace( 7, 42, $zip );
+			$this->assertWPError( $error );
+			$this->assertSame( 'preview_too_large', $error->get_error_code() );
+		} finally {
+			remove_filter( 'exelearning_preview_max_files', $limit );
+		}
 	}
 
 	/** A non-positive override cannot switch the zip-bomb guard off. */
