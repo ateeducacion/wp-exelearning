@@ -9,19 +9,7 @@
 
 	// Only the package frames rendered by the plugin can request a player.
 	if ( window.exeExternalMediaHost ) {
-		var attach = function ( frame ) {
-			if ( ! frame.matches( '[data-exe-player] > iframe[sandbox]' ) || frame.dataset.exeAttached ) {
-				return;
-			}
-			window.exeExternalMediaHost.attach( frame, { inline: true, policy: { strict: true } } );
-			frame.dataset.exeAttached = '1';
-		};
-		document.querySelectorAll( '[data-exe-player] > iframe' ).forEach( attach );
-		document.addEventListener( 'load', function ( event ) {
-			if ( event.target.tagName === 'IFRAME' ) {
-				attach( event.target );
-			}
-		}, true );
+		window.exeExternalMediaHost.observe( '[data-exe-player] > iframe[sandbox]' );
 	}
 
 	/**

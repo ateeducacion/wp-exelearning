@@ -21,9 +21,9 @@ const EMBED = pathToFileURL(
 ).href;
 
 /** Load the script, which binds its delegated listener on import. */
-const attach = vi.fn();
+const observedSelectors = [];
 beforeAll( async () => {
-	window.exeExternalMediaHost = { attach };
+	window.exeExternalMediaHost = { observe: selector => observedSelectors.push( selector ) };
 	await import( /* @vite-ignore */ EMBED );
 } );
 
@@ -254,14 +254,12 @@ describe( 'exelearning-embed: embeds added after load', () => {
 	} );
 } );
 
-it( 'attaches one strict player to a package, never to an unrelated frame', () => {
+it( 'observes only sandboxed package frames directly inside a plugin player', () => {
 	document.body.innerHTML = '<div data-exe-player><iframe sandbox="allow-scripts"></iframe></div>' +
-		'<iframe sandbox="allow-scripts"></iframe><div data-exe-player><iframe></iframe></div>';
-	const frames = document.querySelectorAll( 'iframe' );
-	for ( const frame of frames ) {
-		frame.dispatchEvent( new Event( 'load' ) );
-		frame.dispatchEvent( new Event( 'load' ) );
-	}
-	expect( attach ).toHaveBeenCalledTimes( 1 );
-	expect( attach ).toHaveBeenCalledWith( frames[ 0 ], { inline: true, policy: { strict: true } } );
+		'<iframe sandbox="allow-scripts"></iframe><div data-exe-player><iframe></iframe></div>' +
+		'<div data-exe-player><div><iframe sandbox="allow-scripts"></iframe></div></div>';
+	expect( observedSelectors ).toHaveLength( 1 );
+	const frames = document.querySelectorAll( observedSelectors[ 0 ] );
+	expect( frames ).toHaveLength( 1 );
+	expect( frames[ 0 ] ).toBe( document.querySelector( 'iframe' ) );
 } );
