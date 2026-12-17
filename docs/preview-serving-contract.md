@@ -38,6 +38,14 @@ static file path. The proxy supports single byte ranges, validators and streamin
 The Content Delivery runtime validates preview ZIPs before publication, checks actual file
 sizes and CRCs, and leaves WordPress in charge of forbidden paths and snapshot ownership.
 
+The PHP files in `includes/vendor/content-delivery` come from
+[Content Delivery a546f8ce3](https://github.com/ateeducacion/exelearning-content-delivery/tree/a546f8ce35143ecff3b2d3c6be939f8d73f02844).
+From that checkout, set `PLUGIN` to the absolute plugin directory and run
+
+```sh
+php tools/embed.php ExeLearningWP "$PLUGIN/includes/vendor/content-delivery"
+```
+
 ## Embedded editor
 
 The version of the editor in `.editor-version` is unchanged. The published viewer ships its own
@@ -64,20 +72,18 @@ upload limits still apply. New uploads can temporarily need space for two copies
 The library under `assets/js/exe_external_media/` is the same distribution used by the
 [Moodle plugin](https://github.com/ateeducacion/moodle-mod_exelearning/pull/1) development build.
 The source is dual licensed under AGPL-3.0-or-later or GPL-3.0-or-later.
-This draft uses the inline changes for [eXeLearning #55](https://github.com/ateeducacion/exelearning/pull/55).
-Until they are tagged, use the [source patch](external-media-source.patch) against
-[the exact eXeLearning base](https://github.com/ateeducacion/exelearning/tree/0cacb75c25f3456896991fad2a42a9d9ea48e688).
+The package cannot open windows directly. The viewer checks frame focus and user
+activation before opening a web link in a tab without an opener.
+The bundles come from [eXeLearning f2cc20560](https://github.com/ateeducacion/exelearning/tree/f2cc2056055f855c91c9db584ccf16d7aa9b037a).
 In a clean checkout of that revision, with the plugin directory in `$PLUGIN`, run
 
 ```sh
-git apply "$PLUGIN/docs/external-media-source.patch"
 bun install --frozen-lockfile
 bun run bundle:external-media
 diff -r public/app/common/exe_external_media/dist "$PLUGIN/assets/js/exe_external_media"
 ```
 
 The CI workflow verifies the two bundles against an independently pinned build hash.
-Replace the patch with a permalink when the matching upstream source ships.
 `make test-e2e ARGS=opaque-preview.spec.js` verifies the user flows in Chromium and Firefox.
 It checks the SHA-256 of [Signal Studio](https://raw.githubusercontent.com/ateeducacion/elpx-test-corpus/63578decd28e2dac6c231321f4cd5fbb53884125/corpus/valid/preview-isolation.elpx) before import and stubs the
 media provider. For offline runs, put the same file at `tests/fixtures/preview-isolation.elpx`.

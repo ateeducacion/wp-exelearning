@@ -353,9 +353,9 @@ class ShortcodesTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test iframe has allow-popups in sandbox.
+	 * Package scripts cannot open windows directly.
 	 */
-	public function test_iframe_sandbox_allows_popups() {
+	public function test_iframe_sandbox_blocks_popups() {
 		$attachment_id = $this->factory->attachment->create();
 		$hash          = str_repeat( 'a', 40 );
 		update_post_meta( $attachment_id, '_exelearning_extracted', $hash );
@@ -363,7 +363,7 @@ class ShortcodesTest extends WP_UnitTestCase {
 
 		$result = $this->shortcodes->display_exelearning( array( 'id' => $attachment_id ) );
 
-		$this->assertStringContainsString( 'allow-popups', $result );
+		$this->assertStringNotContainsString( 'allow-popups', $result );
 	}
 
 	/**
@@ -377,7 +377,7 @@ class ShortcodesTest extends WP_UnitTestCase {
 
 		$result = $this->shortcodes->display_exelearning( array( 'id' => $attachment_id ) );
 
-		$this->assertStringContainsString( 'sandbox="allow-scripts allow-popups allow-forms allow-downloads"', $result );
+		$this->assertStringContainsString( 'sandbox="allow-scripts allow-forms allow-downloads"', $result );
 	}
 
 	/**

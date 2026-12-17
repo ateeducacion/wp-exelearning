@@ -65,7 +65,7 @@ for (const surface of ['shortcode', 'block', 'viewer']) {
 		const iframe = page.locator('[data-exe-player] > iframe').first();
 		const sandbox = await iframe.getAttribute('sandbox');
 		expect(sandbox).toContain('allow-scripts');
-		expect(sandbox).not.toMatch(/allow-same-origin|allow-popups-to-escape-sandbox|allow-top-navigation/);
+		expect(sandbox).not.toMatch(/allow-same-origin|allow-popups|allow-top-navigation/);
 		const doc = iframe.contentFrame();
 		await checkPackage(doc);
 		expect(await iframe.evaluate(el => el.contentDocument)).toBeNull();

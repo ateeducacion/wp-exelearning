@@ -620,7 +620,7 @@ describe( 'elp-upload: opaque preview', () => {
 		hasPreview: true,
 		previewUrl: 'http://example.test/preview/index.html',
 	};
-	const sandbox = 'allow-scripts allow-popups allow-forms allow-downloads';
+	const sandbox = 'allow-scripts allow-forms allow-downloads';
 
 	beforeEach( () => {
 		window.exeLearningBlockEditor = { sandbox };

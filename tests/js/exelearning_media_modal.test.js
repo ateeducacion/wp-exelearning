@@ -50,7 +50,7 @@ let originalMutationObserver;
 let originalWindowOpen;
 
 const STRINGS = {
-	sandbox: 'allow-scripts allow-popups allow-forms allow-downloads',
+	sandbox: 'allow-scripts allow-forms allow-downloads',
 	info: 'eXeLearning Info',
 	version: 'Versión:',
 	license: 'Licencia:',

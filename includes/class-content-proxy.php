@@ -23,7 +23,7 @@ if ( ! defined( 'WPINC' ) ) {
 class ExeLearning_Content_Proxy {
 
 	/** Keep scripts, forms and downloads inside an opaque origin, including on direct visits. */
-	const SANDBOX = 'allow-scripts allow-popups allow-forms allow-downloads';
+	const SANDBOX = 'allow-scripts allow-forms allow-downloads';
 
 	/** Script-capable image and data files have no need for package scripts. */
 	const DATA_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; sandbox";

@@ -1742,6 +1742,7 @@ class ContentProxyTest extends WP_UnitTestCase {
 		$directives = $this->html_csp_directives();
 		$this->assertSame( explode( ' ', ExeLearning_Content_Proxy::SANDBOX ), $directives['sandbox'] );
 		$this->assertNotContains( 'allow-same-origin', $directives['sandbox'] );
+		$this->assertNotContains( 'allow-popups', $directives['sandbox'] );
 		$this->assertNotContains( 'allow-popups-to-escape-sandbox', $directives['sandbox'] );
 		$script_src = $directives['script-src'];
 
