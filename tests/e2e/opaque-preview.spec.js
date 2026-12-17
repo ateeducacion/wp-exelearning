@@ -162,9 +162,14 @@ test('direct package pages keep the sandbox and the media proxy supports seeking
 	expect(response.headers()['referrer-policy']).toBe('no-referrer');
 	await checkPackage(page);
 	const url = new URL('content/resources/clip.mp4', studio.preview).href;
-	const part = await request.get(url, {headers: {Range: 'bytes=125000-125127'}});
+	// PHP output compression must leave the original bytes and range boundaries intact.
+	const full = await request.get(url, {headers: {'Accept-Encoding': 'gzip'}});
+	expect(full.status()).toBe(200);
+	const bytes = await full.body();
+	expect(createHash('sha256').update(bytes).digest('hex')).toBe('a5dc55e665147ddc768ce7dd7dcac4823cdb1732f1d14ef62e0f8408d253a9c9');
+	const part = await request.get(url, {headers: {Range: 'bytes=125000-125127', 'If-Range': full.headers().etag}});
 	expect(part.status()).toBe(206);
-	expect((await part.body()).length).toBe(128);
+	expect(await part.body()).toEqual(bytes.subarray(125000, 125128));
 	expect(part.headers()['content-range']).toMatch(/^bytes 125000-125127\//);
 	expect(part.headers()['access-control-allow-origin']).toBe('*');
 	expect(part.headers()['access-control-allow-credentials']).toBeUndefined();

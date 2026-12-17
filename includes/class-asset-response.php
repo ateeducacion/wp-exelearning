@@ -38,6 +38,14 @@ class ExeLearning_Asset_Response {
 		if ( 200 !== $plan['status'] ) {
 			status_header( $plan['status'] );
 		}
+		// PHP can buffer an entire memory-mapped file in one write, even with output_buffering=4096.
+		if ( 'cli' !== PHP_SAPI ) {
+			$buffer = ob_get_status();
+			while ( $buffer && ( $buffer['flags'] & PHP_OUTPUT_HANDLER_REMOVABLE ) ) {
+				ob_end_clean();
+				$buffer = ob_get_status();
+			}
+		}
 		AssetResponse::stream( $path, $plan );
 	}
 

@@ -49,6 +49,9 @@ sandbox CSP. Do not cache away those headers. If using a dedicated content origi
 child bundle at the plugin asset path on that origin. The proxy uses anonymous CORS for package
 assets, including fonts referenced by CSS. Images and large media can still use the server's
 static file path. The proxy supports single byte ranges, validators and streaming.
+The HTTP adapter releases removable PHP output buffers before sending file bytes.
+Even a 4 KiB output buffer can copy an entire memory-mapped video into PHP memory.
+Keep non-removable output filters and compression off these routes.
 The Content Delivery runtime validates preview ZIPs before publication, checks actual file
 sizes and CRCs, and leaves WordPress in charge of forbidden paths and snapshot ownership.
 The entry limit counts each file and directory once, including implicit parent directories.
