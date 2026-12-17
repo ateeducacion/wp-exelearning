@@ -303,6 +303,7 @@ class PreviewSnapshotStoreTest extends WP_UnitTestCase {
 		$proxy = new ExeLearning_Preview_Proxy( new ExeLearning_Preview_Snapshot_Store( $this->root ) );
 		$this->assertStringContainsString( 'allow-downloads', ExeLearning_Preview_Proxy::SANDBOX_CSP );
 		$this->assertStringContainsString( 'allow-presentation', ExeLearning_Preview_Proxy::SANDBOX_CSP );
+		$this->assertStringContainsString( "frame-src 'self';", ExeLearning_Preview_Proxy::SANDBOX_CSP );
 		// fflate compresses the package's .elpx rebuild in blob: workers; without
 		// worker-src the child-src fallback blocks them.
 		$this->assertStringContainsString( "worker-src 'self' blob:", ExeLearning_Preview_Proxy::SANDBOX_CSP );

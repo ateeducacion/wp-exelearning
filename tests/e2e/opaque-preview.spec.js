@@ -160,6 +160,7 @@ test('direct package pages keep the sandbox and the media proxy supports seeking
 	const packageRoot = new URL('./', studio.preview);
 	expect(response.headers()['content-security-policy'].split('; ')).toContain("connect-src 'self' " + packageRoot.href);
 	expect(response.headers()['referrer-policy']).toBe('no-referrer');
+	expect(response.headers()['content-security-policy']).toContain("frame-src 'self';");
 	await checkPackage(page);
 	const url = new URL('content/resources/clip.mp4', studio.preview).href;
 	// PHP output compression must leave the original bytes and range boundaries intact.
@@ -193,6 +194,7 @@ test('only an authorized editor can create and revoke a preview', async ({ page,
 		expect(doc.status()).toBe(200);
 		expect(doc.headers()['content-security-policy']).toMatch(/^sandbox allow-scripts/);
 		expect(doc.headers()['content-security-policy']).not.toContain('allow-same-origin');
+		expect(doc.headers()['content-security-policy']).toContain("frame-src 'self';");
 		expect(doc.headers()['cache-control']).toContain('no-store');
 		expect(doc.headers()['x-wp-nonce']).toBeUndefined();
 		const asset = new URL('content/resources/clip.mp4', previewUrl).href;

@@ -489,7 +489,8 @@ class ExeLearning_Content_Proxy {
 				"media-src 'self' data: blob: https:",
 				"font-src 'self' data:",
 				$connect,
-				"frame-src 'self' https:",
+				// Only the trusted viewer frames the provider after a click.
+				"frame-src 'self'",
 				'frame-ancestors ' . $frame_ancestors,
 				"form-action 'self'",
 				"base-uri 'self'",

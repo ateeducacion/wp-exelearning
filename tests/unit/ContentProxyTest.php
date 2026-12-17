@@ -1818,7 +1818,7 @@ class ContentProxyTest extends WP_UnitTestCase {
 		$this->assertNotContains( 'https:', $directives['script-src'] );
 		$this->assertNotContains( '*', $directives['script-src'] );
 		$this->assertSame( array( "'self'" ), $directives['connect-src'] );
-		$this->assertContains( 'https:', $directives['frame-src'] );
+		$this->assertSame( array( "'self'" ), $directives['frame-src'] );
 		$this->assertSame( array( "'self'", 'https://site.example' ), $directives['frame-ancestors'] );
 	}
 }

@@ -27,6 +27,8 @@ The Interactive Video iDevice reads the video from a link and treats an absolute
 an external provider. Local video links use a root-relative proxy path so they stay local on both
 permalink formats. Ordinary media sources keep their existing delivery path.
 
+Both package and snapshot responses use `frame-src 'self'` so parsing an iframe cannot start
+a second provider request. External sites must go through the trusted viewer or a link.
 The shared player handles supported embeds after a click. It reconstructs the provider URL from
 validated data and positions the player inside the visible package. Interactive activities with
 playback controls can use a separate panel to keep their questions visible. Unrecognized embeds

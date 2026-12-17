@@ -24,7 +24,7 @@ class ExeLearning_Preview_Proxy {
 	const SCRIPTABLE_TYPES = array( 'text/html', 'image/svg+xml', 'application/xml', 'application/xhtml+xml', 'application/pdf', 'text/xml' );
 
 	/** Sandbox CSP for scriptable resources. */
-	const SANDBOX_CSP = 'sandbox ' . ExeLearning_Content_Proxy::SANDBOX . " allow-presentation; default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; child-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
+	const SANDBOX_CSP = 'sandbox ' . ExeLearning_Content_Proxy::SANDBOX . " allow-presentation; default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self'; child-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
 
 	/**
 	 * Snapshot store.
