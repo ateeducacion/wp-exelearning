@@ -148,6 +148,17 @@ class PreviewSnapshotStoreTest extends WP_UnitTestCase {
 		$this->assertWPError( $store->delete( 7, 99, $id ) );
 	}
 
+	/** A rejected update must leave the published snapshot intact. */
+	public function test_conflicting_names_preserve_the_snapshot() {
+		$store = new ExeLearning_Preview_Snapshot_Store( $this->root );
+		$id    = $store->replace( 7, 42, $this->zip( array( 'index.html' => 'ok' ) ) );
+		$bad   = $this->zip( array( 'index.html' => 'updated', 'INDEX.html' => 'alias' ) );
+		$error = $store->replace( 7, 42, $bad, $id );
+		$this->assertWPError( $error );
+		$this->assertSame( 'invalid_preview_path', $error->get_error_code() );
+		$this->assertSame( 'ok', file_get_contents( $store->get( $id, 'index.html' )['path'] ) );
+	}
+
 	/** Reject unsafe entries before writing any package files. */
 	public function test_reserved_names_and_links_cannot_be_extracted() {
 		$store = new ExeLearning_Preview_Snapshot_Store( $this->root );

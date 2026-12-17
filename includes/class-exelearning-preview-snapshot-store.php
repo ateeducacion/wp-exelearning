@@ -189,7 +189,12 @@ class ExeLearning_Preview_Snapshot_Store {
 		if ( ! wp_mkdir_p( $staging ) ) {
 			return new WP_Error( 'preview_storage', 'Cannot create preview staging directory.' );
 		}
-		$extracted = $this->extract( $zip_path, $staging );
+		$extracted = ExeLearning_Preview_Zip_Inspector::extract(
+			$zip_path,
+			$staging,
+			self::max_files(),
+			self::max_bytes()
+		);
 		if ( is_wp_error( $extracted ) ) {
 			ExeLearning_Filesystem::recursive_delete( $staging );
 			return $extracted;
@@ -356,31 +361,6 @@ class ExeLearning_Preview_Snapshot_Store {
 			}
 		}
 		return $count;
-	}
-
-	/**
-	 * Validate and extract a ZIP snapshot.
-	 *
-	 * @param string $zip_path ZIP pathname.
-	 * @param string $target   Staging directory.
-	 * @return true|WP_Error
-	 */
-	private function extract( $zip_path, $target ) {
-		$zip = new ZipArchive();
-		if ( true !== $zip->open( $zip_path ) ) {
-			return new WP_Error( 'invalid_preview_zip', 'Invalid preview ZIP.' );
-		}
-		$inspection = ExeLearning_Preview_Zip_Inspector::inspect( $zip, self::max_files(), self::max_bytes() );
-		if ( is_wp_error( $inspection ) ) {
-			$zip->close();
-			return $inspection;
-		}
-		if ( ! $zip->extractTo( $target ) ) {
-			$zip->close();
-			return new WP_Error( 'invalid_preview_zip', 'Preview ZIP could not be extracted.' );
-		}
-		$zip->close();
-		return true;
 	}
 
 	/**

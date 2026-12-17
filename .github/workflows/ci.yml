@@ -141,7 +141,7 @@ jobs:
           test "${checked}" -gt 0
 
       - name: Verify the shared eXeLearning external media bundle
-        run: node assets/js/exe_external_media/verify.mjs assets/js/exe_external_media --build-hash 92302fbeee3fba89ff285e32d360c6bbbd42d5c3f382f89aa1ce72296883735c
+        run: node assets/js/exe_external_media/verify.mjs assets/js/exe_external_media --build-hash 6e31ed27adf507f730df268651d470ac36c8436d6ebcfe5f9e8dbd562a80311e
 
       # === JS UNIT TESTS (no WordPress runtime needed; fail fast before wp-env) ===
       - name: Run JavaScript unit tests

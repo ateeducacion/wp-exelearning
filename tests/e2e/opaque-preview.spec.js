@@ -38,6 +38,8 @@ test.afterAll(() => {
 
 async function login(page) {
 	await page.goto('/wp-login.php');
+	// WordPress moves focus to the login field after the page loads.
+	await expect(page.locator('#user_login')).toBeFocused();
 	await page.fill('#user_login', 'admin');
 	await page.fill('#user_pass', 'password');
 	await page.press('#user_pass', 'Enter');
@@ -86,13 +88,14 @@ for (const surface of ['shortcode', 'block', 'viewer']) {
 			await slot.evaluate((el, block) => el.scrollIntoView({ block, behavior: 'instant' }), position);
 			await expect.poll(async () => {
 				const a = await slot.boundingBox();
-				const b = await player.boundingBox();
+				const b = await player.locator('iframe').boundingBox();
 				return a && b && Object.keys(a).every(k => Math.abs(a[k] - b[k]) < 2);
 			}).toBe(true);
 		}
 		if (surface !== 'viewer') await page.evaluate(() => document.exitFullscreen());
 		await slot.evaluate(el => el.scrollIntoView({block: 'center', behavior: 'instant'}));
-		await player.locator('.exe-media-panel__close').click();
+		await expect(player.locator('.exe-media-panel__bar')).toHaveCount(0);
+		await player.locator('.exe-media-panel').press('Escape');
 		await expect(player).toHaveCount(0);
 		await expect(play).toBeEnabled();
 	});

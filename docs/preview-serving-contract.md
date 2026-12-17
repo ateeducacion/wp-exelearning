@@ -35,6 +35,8 @@ sandbox CSP. Do not cache away those headers. If using a dedicated content origi
 child bundle at the plugin asset path on that origin. The proxy uses anonymous CORS for package
 assets, including fonts referenced by CSS. Images and large media can still use the server's
 static file path. The proxy supports single byte ranges, validators and streaming.
+The Content Delivery runtime validates preview ZIPs before publication, checks actual file
+sizes and CRCs, and leaves WordPress in charge of forbidden paths and snapshot ownership.
 
 ## Embedded editor
 
