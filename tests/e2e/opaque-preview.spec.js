@@ -142,6 +142,15 @@ test('the Media Library opens an independent viewer tab', async ({ page }) => {
 	await login(page);
 	await page.goto('/wp-admin/post.php?post=' + studio.id + '&action=edit');
 	await checkPackage(page.frameLocator('[data-exe-player] > iframe'));
+	// WordPress normally refreshes the REST nonce on authenticated requests.
+	// The package response must strip credentials even for a signed-in teacher.
+	const nonce = await page.evaluate(() => window.exelearningEditorVars.nonce);
+	const doc = await page.request.get('/wp-json/exelearning/v1/content/' + studio.hash + '/index.html', {
+		headers: { 'X-WP-Nonce': nonce },
+	});
+	expect(doc.status()).toBe(200);
+	expect(doc.headers()['x-wp-nonce']).toBeUndefined();
+	expect(doc.headers()['access-control-allow-credentials']).toBeUndefined();
 	const link = page.locator('a[href*="exelearning/v1/viewer/"]').first();
 	await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
 	const [tab] = await Promise.all([page.waitForEvent('popup'), link.click()]);
@@ -174,41 +183,83 @@ test('direct package pages keep the sandbox and the media proxy supports seeking
 	expect(part.headers()['content-range']).toMatch(/^bytes 125000-125127\//);
 	expect(part.headers()['access-control-allow-origin']).toBe('*');
 	expect(part.headers()['access-control-allow-credentials']).toBeUndefined();
+
+	const suffix = await request.get(url, {headers: {Range: 'bytes=-512'}});
+	expect(suffix.status()).toBe(206);
+	expect(await suffix.body()).toEqual(bytes.subarray(-512));
+	const outside = await request.get(url, {headers: {Range: 'bytes=' + bytes.length + '-'}});
+	expect(outside.status()).toBe(416);
+	expect(outside.headers()['content-range']).toBe('bytes */' + bytes.length);
+	const head = await request.head(url, {headers: {Range: 'bytes=0-9'}});
+	expect(head.status()).toBe(200);
+	expect(head.headers()['content-length']).toBe(String(bytes.length));
+	expect(await head.body()).toHaveLength(0);
+
+	const etag = full.headers().etag;
+	expect(etag).toMatch(/^"[^"]+"$/);
+	for (const tag of [etag, 'W/' + etag, '"old", ' + etag, '*']) {
+		const cached = await request.get(url, {headers: {'If-None-Match': tag}});
+		expect(cached.status()).toBe(304);
+		expect(await cached.body()).toHaveLength(0);
+	}
+	const stale = await request.get(url, {headers: {Range: 'bytes=0-9', 'If-Range': '"old"'}});
+	expect(stale.status()).toBe(200);
+	expect(await stale.body()).toEqual(bytes);
 });
 
-test('only an authorized editor can create and revoke a preview', async ({ page, request }) => {
-	const endpoint = '/wp-json/exelearning/v1/preview-session/' + studio.id;
-	expect((await request.post(endpoint)).status()).toBe(401);
+// A source checkout has no editor. The paired build test requires "make check-editor-viewer".
+const paired = existsSync(resolve(__dirname, '../../dist/static/app/preview.html'));
+test(paired ? 'previews unsaved edits locally' : 'refuses a missing or legacy editor', async ({ page, context }) => {
+	test.setTimeout(90000);
 	await login(page);
 	await page.goto('/wp-admin/post.php?post=' + studio.id + '&action=edit');
-	const headers = { 'X-WP-Nonce': await page.evaluate(() => window.exelearningEditorVars.nonce) };
-	expect((await page.request.post(endpoint)).status()).toBe(401);
-	expect((await page.request.post(endpoint, {headers: {'X-WP-Nonce': 'invalid'}})).status()).toBe(403);
-	const snapshot = { name: 'snapshot.zip', mimeType: 'application/zip', buffer: readFileSync(fixture) };
-	const upload = await page.request.post(endpoint, {headers, multipart: {snapshot}});
-	expect(upload.status()).toBe(200);
-	const {previewId, previewUrl} = await upload.json();
-	const management = endpoint + '/' + previewId;
-	try {
-		const doc = await request.get(previewUrl);
-		expect(doc.status()).toBe(200);
-		expect(doc.headers()['content-security-policy']).toMatch(/^sandbox allow-scripts/);
-		expect(doc.headers()['content-security-policy']).not.toContain('allow-same-origin');
-		expect(doc.headers()['content-security-policy']).toContain("frame-src 'self';");
-		expect(doc.headers()['cache-control']).toContain('no-store');
-		expect(doc.headers()['x-wp-nonce']).toBeUndefined();
-		const asset = new URL('content/resources/clip.mp4', previewUrl).href;
-		const part = await request.get(asset, {headers: {Range: 'bytes=-512'}});
-		expect(part.status()).toBe(206);
-		expect((await part.body()).length).toBe(512);
-		expect((await request.delete(management)).status()).toBe(401);
-		const refresh = await page.request.post(endpoint, {headers, multipart: {previewId, snapshot}});
-		expect(refresh.status()).toBe(200);
-		expect((await refresh.json()).previewUrl).toBe(previewUrl);
-	} finally {
-		expect((await page.request.delete(management, {headers})).status()).toBe(204);
+	const edit = page.locator('.exelearning-edit-page-button[data-attachment-id]').first();
+	if (!paired) {
+		const result = await page.request.get(await edit.getAttribute('href'), { maxRedirects: 0 });
+		expect(result.status()).toBe(302);
+		expect(result.headers().location).toContain('editor-missing=1');
+		return;
 	}
-	expect((await request.get(previewUrl)).status()).toBe(404);
-	const expired = await page.request.post(endpoint, {headers, multipart: {previewId, snapshot}});
-	expect(expired.status()).toBe(404);
+
+	const origin = new URL(page.url()).origin;
+	const unexpected = [];
+	context.on('request', request => {
+		const url = new URL(request.url());
+		if (url.origin !== origin) return;
+		const path = url.searchParams.get('rest_route') || url.pathname;
+		if (path.endsWith('/admin-ajax.php') && new URLSearchParams(request.postData()).get('action') === 'heartbeat') return;
+		if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method()) || /\/exelearning\/v1\/preview/.test(path)) {
+			unexpected.push(request.method() + ' ' + path);
+		}
+	});
+
+	await edit.click();
+	const editor = page.frameLocator('#exelearning-editor-iframe');
+	await expect(editor.locator('body')).toContainText('Signal Studio', { timeout: 30000 });
+	const addText = text => editor.locator('html').evaluate(async (_, text) => {
+		await window.eXeLearning.documentReady;
+		const bridge = window.eXeLearning.app.project._yjsBridge;
+		const id = bridge.documentManager.getNavigation().get(0).get('id');
+		const block = bridge.structureBinding.createBlock(id, 'Draft');
+		bridge.structureBinding.createComponent(id, block, 'text', { htmlContent: '<p>' + text + '</p>' });
+	}, text);
+
+	await addText('Unsaved first edit');
+	await editor.locator('#head-bottom-preview').click();
+	const preview = editor.frameLocator('#preview-iframe');
+	await expect(preview.locator('body')).toContainText('Unsaved first edit', { timeout: 15000 });
+	expect(await preview.locator('html').evaluate(() => window.origin)).toBe('null');
+	await expect(preview.locator('#text-status')).toHaveText('Text script active');
+
+	await addText('Unsaved second edit');
+	await editor.locator('#preview-refresh-button').click();
+	await expect(preview.locator('body')).toContainText('Unsaved second edit', { timeout: 15000 });
+	const [tab] = await Promise.all([context.waitForEvent('page'), editor.locator('#preview-extract-button').click()]);
+	const detached = tab.frameLocator('body > iframe[sandbox]');
+	await expect(detached.locator('body')).toContainText('Unsaved second edit', { timeout: 15000 });
+	expect(await detached.locator('html').evaluate(() => window.origin)).toBe('null');
+	expect(await tab.evaluate(() => window.opener === null)).toBe(true);
+	await tab.close();
+	await editor.locator('#previewsidenavclose').click();
+	expect(unexpected).toEqual([]);
 });

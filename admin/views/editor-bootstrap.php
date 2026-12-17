@@ -108,19 +108,6 @@ $exelearning_theme_registry_override = class_exists( 'ExeLearning_Styles_Service
 		'fallbackTheme'      => 'base',
 	);
 
-// The editor resolves snapshot assets relative to index.html. Query-style
-// REST URLs cannot preserve that directory, so leave this transport disabled.
-$exelearning_snapshot = null;
-if ( $exelearning_attachment_id && get_option( 'permalink_structure' ) ) {
-	$exelearning_management = 'exelearning/v1/preview-session/' . (int) $exelearning_attachment_id;
-	$exelearning_snapshot   = array(
-		'managementUrl'     => rest_url( $exelearning_management ),
-		'servingBaseUrl'    => rest_url( 'exelearning/v1/preview/' ),
-		'deleteUrlTemplate' => rest_url( $exelearning_management . '/' ) . '{previewId}',
-		'managementHeaders' => array( 'X-WP-Nonce' => $exelearning_nonce ),
-	);
-}
-
 // Inject WordPress configuration BEFORE the closing </head> tag.
 $exelearning_wp_config_script = sprintf(
 	'
@@ -203,7 +190,6 @@ $exelearning_wp_config_script = sprintf(
             initialProjectUrl: window.__WP_EXE_CONFIG__.elpUrl || null,
             parentOrigin: window.location.origin,
             trustedOrigins: [window.location.origin],
-            previewSnapshot: %s,
             hideUI: {
                 fileMenu: true,
                 saveButton: true,
@@ -215,8 +201,6 @@ $exelearning_wp_config_script = sprintf(
         // Patch fetch and jQuery AJAX to handle CSS/idevices 404s without breaking.
         (function() {
             var editorBaseUrl = (window.__WP_EXE_CONFIG__ && window.__WP_EXE_CONFIG__.editorBaseUrl) || "";
-            var editorBasePathname = "";
-            var originalServiceWorker = navigator.serviceWorker || null;
             var forceHideSelectors = [
                 "#dropdownFile",
                 "#head-top-save-button",
@@ -225,12 +209,6 @@ $exelearning_wp_config_script = sprintf(
                 "#mobile-navbar-button-save",
                 "#mobile-navbar-button-openuserodefiles"
             ];
-
-            try {
-                editorBasePathname = editorBaseUrl ? new URL(editorBaseUrl, window.location.origin).pathname : "";
-            } catch (e) {
-                editorBasePathname = "";
-            }
 
             function forceHideEmbeddedUi() {
                 for (var i = 0; i < forceHideSelectors.length; i += 1) {
@@ -251,93 +229,17 @@ $exelearning_wp_config_script = sprintf(
                 }
             }
 
-            function normalizePreviewIframeSrc(url) {
-                if (!url || !editorBaseUrl) {
-                    return url;
-                }
-
-                var baseNoSlash = editorBaseUrl.replace(/\/$/, "");
-                var raw = url;
-
-                try {
-                    if (raw.startsWith("http://") || raw.startsWith("https://")) {
-                        raw = new URL(raw).pathname;
-                    }
-                } catch (e) {}
-
-                if (raw.indexOf("/wp-admin/admin.php/viewer/") === 0) {
-                    return baseNoSlash + "/viewer/" + raw.substring("/wp-admin/admin.php/viewer/".length);
-                }
-                if (raw.indexOf("/viewer/") === 0) {
-                    return baseNoSlash + raw;
-                }
-                if (raw.indexOf("viewer/") === 0) {
-                    return baseNoSlash + "/" + raw;
-                }
-
-                return url;
-            }
-
-            function ensurePreviewIframeSrc() {
-                var previewIframe = document.getElementById("preview-iframe");
-                if (!previewIframe) {
-                    return;
-                }
-
-                var currentSrc = previewIframe.getAttribute("src") || previewIframe.src || "";
-                var fixedSrc = normalizePreviewIframeSrc(currentSrc);
-                if (fixedSrc && fixedSrc !== currentSrc) {
-                    previewIframe.setAttribute("src", fixedSrc);
-                }
-            }
-
             if (document.readyState === "loading") {
                 document.addEventListener("DOMContentLoaded", forceHideEmbeddedUi);
-                document.addEventListener("DOMContentLoaded", ensurePreviewIframeSrc);
             } else {
                 forceHideEmbeddedUi();
-                ensurePreviewIframeSrc();
             }
 
-            var hideObserver = new MutationObserver(function() {
-                forceHideEmbeddedUi();
-                ensurePreviewIframeSrc();
-            });
+            var hideObserver = new MutationObserver(forceHideEmbeddedUi);
             hideObserver.observe(document.documentElement || document.body, {
                 childList: true,
-                subtree: true,
-                attributes: true,
-                attributeFilter: ["src"]
+                subtree: true
             });
-
-            // Fix preview service worker paths in WP mode.
-            if (originalServiceWorker && editorBasePathname) {
-                var registerOriginal = originalServiceWorker.register.bind(originalServiceWorker);
-                var getRegistrationOriginal = originalServiceWorker.getRegistration.bind(originalServiceWorker);
-                var fixedSwPath = editorBasePathname.replace(/\/$/, "") + "/preview-sw.js";
-                var fixedScope = editorBasePathname.replace(/\/$/, "") + "/viewer/";
-
-                originalServiceWorker.register = function(scriptURL, options) {
-                    var nextScript = scriptURL;
-                    var nextOptions = options || {};
-                    if (typeof nextScript === "string" && nextScript.indexOf("preview-sw.js") !== -1) {
-                        nextScript = fixedSwPath;
-                        nextOptions = Object.assign({}, nextOptions, { scope: fixedScope });
-                    }
-                    return registerOriginal(nextScript, nextOptions);
-                };
-
-                originalServiceWorker.getRegistration = function(clientURL) {
-                    var nextClientUrl = clientURL;
-                    if (
-                        !nextClientUrl ||
-                        (typeof nextClientUrl === "string" && nextClientUrl.indexOf("/wp-admin/") === 0)
-                    ) {
-                        nextClientUrl = fixedScope;
-                    }
-                    return getRegistrationOriginal(nextClientUrl);
-                };
-            }
 
             function normalizeEditorAssetUrl(url) {
                 if (!url || typeof url !== "string" || !editorBaseUrl) {
@@ -487,8 +389,7 @@ $exelearning_wp_config_script = sprintf(
 	$exelearning_user_id,
 	wp_json_encode( $exelearning_editor_base_url ),
 	wp_json_encode( $exelearning_i18n ),
-	wp_json_encode( $exelearning_theme_registry_override ),
-	wp_json_encode( $exelearning_snapshot )
+	wp_json_encode( $exelearning_theme_registry_override )
 );
 
 // WordPress-specific styles.

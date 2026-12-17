@@ -190,14 +190,21 @@ class EditorBootstrapPageTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The editor is told which attachment it is editing and where to save it.
+	 * The editor gets the project and save URL. Previews stay in the browser.
+	 *
+	 * @dataProvider permalink_structures
+	 *
+	 * @param string $structure WordPress permalink structure.
 	 */
-	public function test_the_page_tells_the_editor_how_to_reach_wordpress() {
+	public function test_the_page_tells_the_editor_how_to_reach_wordpress( $structure ) {
+		update_option( 'permalink_structure', $structure );
 		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
 		$attachment_id = $this->make_elpx();
 
 		$html = $this->editor->build_bootstrap_page( $attachment_id );
 
+		$this->assertStringNotContainsString( 'previewSnapshot', $html );
+		$this->assertStringNotContainsString( 'preview-session', $html );
 		$this->assertSame( 'WordPress', $this->config_value( $html, 'mode' ) );
 		$this->assertSame( $attachment_id, $this->config_value( $html, 'attachmentId' ) );
 		$this->assertSame( rest_url( 'exelearning/v1' ), $this->config_value( $html, 'restUrl' ) );
@@ -208,25 +215,16 @@ class EditorBootstrapPageTest extends WP_UnitTestCase {
 		);
 	}
 
-	/** Snapshot URLs are attachment-scoped and require directory-style REST routes. */
-	public function test_snapshot_config_requires_pretty_permalinks() {
-		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
-		$id = $this->make_elpx();
-		update_option( 'permalink_structure', '' );
-		$this->assertNull( $this->config_value( $this->editor->build_bootstrap_page( $id ), 'previewSnapshot' ) );
-	}
-
-	/** A matching embedded editor gets only the current attachment's management URL. */
-	public function test_snapshot_config_is_scoped_to_the_attachment() {
-		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
-		$id = $this->make_elpx();
-		update_option( 'permalink_structure', '/%postname%/' );
-		$html   = $this->editor->build_bootstrap_page( $id );
-		$config = $this->config_value( $html, 'previewSnapshot' );
-		$this->assertSame( rest_url( 'exelearning/v1/preview-session/' . $id ), $config['managementUrl'] );
-		$this->assertSame( rest_url( 'exelearning/v1/preview/' ), $config['servingBaseUrl'] );
-		$this->assertSame( rest_url( 'exelearning/v1/preview-session/' . $id . '/' ) . '{previewId}', $config['deleteUrlTemplate'] );
-		$this->assertSame( $this->config_value( $html, 'nonce' ), $config['managementHeaders']['X-WP-Nonce'] );
+	/**
+	 * Plain and pretty permalink structures exercise both forms of the REST URL.
+	 *
+	 * @return array[]
+	 */
+	public static function permalink_structures() {
+		return array(
+			'plain'  => array( '' ),
+			'pretty' => array( '/%postname%/' ),
+		);
 	}
 
 	/**

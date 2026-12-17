@@ -1,6 +1,6 @@
 <?php
 /**
- * Stream an asset from a published package or an editor preview.
+ * Stream an asset from a published package.
  *
  * @package Exelearning
  */
@@ -59,36 +59,5 @@ class ExeLearning_Asset_Response {
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared literally, never echoed.
 		$value = isset( $_SERVER[ $key ] ) ? wp_unslash( $_SERVER[ $key ] ) : null;
 		return is_string( $value ) ? $value : null;
-	}
-
-	/**
-	 * Loose If-None-Match evaluation: any listed entity tag (or `*`) matches.
-	 *
-	 * @param string|null $header Raw If-None-Match value.
-	 * @param string      $etag   Entity tag without quotes.
-	 * @return bool
-	 */
-	public static function if_none_match_matches( $header, $etag ) {
-		return AssetResponse::matches( $header, $etag );
-	}
-
-	/**
-	 * Parse a single HTTP byte range against a known size.
-	 *
-	 * Three outcomes, matching the serving contract:
-	 *  - null: no Range, or one this server does not honour as a partial request
-	 *    (a non-bytes unit, a multi-range list, garbage, or a syntactically
-	 *    INVALID spec such as `bytes=5-2`). All are ignored and answered with a
-	 *    normal 200, never a 416.
-	 *  - 'unsatisfiable': a VALID single range that cannot be met, i.e. a
-	 *    first-byte-pos at or past EOF or a zero-length suffix. Only this is 416.
-	 *  - array{start:int,end:int}: an inclusive, satisfiable window (206).
-	 *
-	 * @param string|null $header Raw Range header value.
-	 * @param int         $total  Entity size in bytes.
-	 * @return array|string|null
-	 */
-	public static function parse_range( $header, $total ) {
-		return AssetResponse::range( $header, $total );
 	}
 }

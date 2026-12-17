@@ -26,7 +26,7 @@ class ExeLearning_Content_Proxy {
 	const SANDBOX = 'allow-scripts allow-forms allow-downloads';
 
 	/** Script-capable image and data files have no need for package scripts. */
-	const DATA_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; sandbox";
+	private const DATA_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; sandbox";
 
 	/**
 	 * Option name for the optional asset-proxy mode (issue #53).
@@ -140,7 +140,7 @@ class ExeLearning_Content_Proxy {
 	 * @param string          $name    Parameter name.
 	 * @return mixed Route value; the merged parameter for a request built without a route.
 	 */
-	public static function route_param( $request, $name ) {
+	private static function route_param( $request, $name ) {
 		$url_params = $request->get_url_params();
 
 		if ( ! $url_params ) {
@@ -312,7 +312,7 @@ class ExeLearning_Content_Proxy {
 	}
 
 	/**
-	 * Use the same MIME allowlist for published packages and temporary previews.
+	 * Resolve a package path using the same MIME allowlist for delivery and link rewriting.
 	 *
 	 * @param string $path Package path.
 	 * @return string
