@@ -32,30 +32,29 @@ materialized each entry in PHP, which exhausted a 128 MiB memory limit on a 200 
 At `3f622f0`, the content proxy inserts a shared child script before the package scripts.
 The nearest trusted parent hosts the player. It can be a WordPress page, Gutenberg canvas
 or viewer tab. The [serving contract](../../../preview-serving-contract.md) lists the routes,
-editor dependencies, ZIP limits and provider behavior.
+editor dependencies, upgrade steps and provider behavior.
 
 ## Affected areas
 
-The upload service streams entries to validated paths. The content proxy and temporary preview
-share MIME mapping and HTTP byte-range handling. The Media Library, block and shortcode use the
-same sandbox permissions. The editor bootstrap advertises the hosted preview transport when available.
+The upload service streams entries to validated paths. WordPress resolves published files and
+sets headers. The shared PHP class plans and streams byte ranges. The Media Library, block and
+shortcode use the same sandbox permissions. The shared player attaches to the frames selected
+by the plugin, releasing each player when its frame leaves the document.
 
 ## Data model or storage impact
 
 No database migration. Public hashes and attachment metadata keep their existing meaning.
-Private snapshots are staged outside uploads. A full ZIP replaces the previous tree after
-validation. Expiration is checked on access and idle directories are collected on writes.
+Unsaved edits stay in the local preview. The plugin needs no temporary draft tree or cleanup task.
 
 ## WordPress hooks/filters impact
 
-Two [preview limits](../../../HOOKS.md#filters) bound file count and expanded size. The
-existing content origin and optional asset proxy settings still apply to public packages.
+The [upload limits](../../../HOOKS.md#filters), content origin and optional asset proxy
+settings still apply to published packages. The two experimental draft ZIP filters are retired.
 
 ## REST API impact
 
-A viewer route wraps the public document. Separate snapshot management and read routes
-keep credentials off asset requests. The editor uses the REST nonce for writes.
-Permission checks use the matched attachment ID.
+A viewer route wraps the public document. The editor uses the REST nonce and attachment
+permissions to save changes. Opening, refreshing and detaching a draft need no WordPress endpoint.
 
 ## Shortcode/block impact
 
@@ -64,15 +63,14 @@ Fullscreen expands the frame and player together.
 
 ## Security considerations
 
-Verify the response CSP on direct links and deny raw document requests. Snapshot IDs use
-`random_bytes()` because [WordPress 6.1](https://github.com/WordPress/WordPress/blob/6.1/wp-includes/functions.php#L7096-L7111)
-used `mt_rand()` for UUID generation. The owner and attachment must both match for a replacement
-or deletion. A private read still requires the exact URL.
+Verify the response CSP on direct links and deny raw document requests. Keep the REST nonce
+in the trusted editor. If the editor lacks the isolated viewer, disable editing and client-side
+exports. Published playback and the original ELPX download stay available.
 
 ## Privacy considerations
 
 The managed player waits for a click before contacting a provider. Course scripts can make
-other network requests. Exclude preview URLs from public caches and analytics.
+other network requests. Remove any remaining private temporary files from test deployments.
 
 ## Accessibility considerations
 
@@ -86,22 +84,24 @@ repository toolchain and run `make check-translations`.
 
 ## Backward compatibility
 
-The viewer works with the pinned editor distribution. The editor's own preview depends on
-its build. Plain permalinks omit the hosted snapshot configuration. Packages that expect
-persistent storage or unrestricted external frames require review.
+The published viewer works independently of the editor. The existing `v4.0.6` pin lacks
+opaque preview. Pair this plugin with a matching editor before rollout. Browser-local previews
+work with both permalink formats. Packages that expect persistent storage or unrestricted
+external frames require review.
 
 ## Migration/rollout
 
-Verify the web server guard before deployment, update the plugin and purge cached embed HTML.
+Release the editor first. Update the plugin pin and Playground blueprint together. Check the
+server guard, replace the whole plugin directory and purge cached viewer pages and scripts.
 Keep the previous version available for rollback. Rolling back restores the older trust model,
-so remove untrusted embeds first. Replace the temporary media source patch with the upstream tag
-when available.
+so remove untrusted embeds first.
 
 ## Testing strategy
 
 Run `make lint`, `make phpmd`, `make test-coverage`, `npm run test:js` and `make test-e2e`.
-CI checks the shared media build hash. Signal Studio exercises both public renderers, Gutenberg,
-the standalone tab and the draft lifecycle. Local playback checks supplement the stub provider.
+CI checks the shared media build hash. Signal Studio exercises both public renderers, Gutenberg
+and the standalone tab. Run `make test-editor-preview` with the paired editor to cover unsaved
+changes in the browser and detect draft uploads. Local playback checks supplement the stub provider.
 
 ## ADRs required or referenced
 

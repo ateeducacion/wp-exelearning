@@ -27,12 +27,17 @@ The Interactive Video iDevice reads the video from a link and treats an absolute
 an external provider. Local video links use a root-relative proxy path so they stay local on both
 permalink formats. Ordinary media sources keep their existing delivery path.
 
-Both package and snapshot responses use `frame-src 'self'` so parsing an iframe cannot start
+Package responses use `frame-src 'self'` so parsing an iframe cannot start
 a second provider request. External sites must go through the trusted viewer or a link.
 The shared player handles supported embeds after a click. It reconstructs the provider URL from
 validated data and positions the player inside the visible package. Interactive activities with
 playback controls can use a separate panel to keep their questions visible. Unrecognized embeds
 have a link fallback. Author code can make requests of its own.
+
+WordPress registers `[data-exe-player] > iframe[sandbox]` with
+`window.exeExternalMediaHost.observe()`. The shared host handles attachment and teardown
+as frames enter and leave the page. Gutenberg uses its canvas window and releases its player
+when the component unmounts. WordPress owns the frame markup, poster and fullscreen controls.
 
 **Deployment check.** A server must deny direct requests for package documents under
 `wp-content/uploads/exelearning/`. The upload handler writes the Apache rules. Servers that ignore
@@ -54,41 +59,45 @@ static file path. The proxy supports single byte ranges, validators and streamin
 The HTTP adapter releases removable PHP output buffers before sending file bytes.
 Even a 4 KiB output buffer can copy an entire memory-mapped video into PHP memory.
 Keep non-removable output filters and compression off these routes.
-The Content Delivery runtime validates preview ZIPs before publication, checks actual file
-sizes and CRCs, and leaves WordPress in charge of forbidden paths and snapshot ownership.
-The entry limit counts each file and directory once, including implicit parent directories.
-New previews require portable names. A replacement ZIP containing `what?.txt` is refused and
-the existing snapshot remains available. On Unix, `what%3F.txt` still reads a literal
-`what?.txt` in an older snapshot, subject to the same access and containment checks.
 
-The PHP files in `includes/vendor/content-delivery` come from
-[Content Delivery 20816de47](https://github.com/ateeducacion/exelearning-content-delivery/tree/20816de47e93c0829cede02117f828d9fafc45d7).
-From that checkout, set `PLUGIN` to the absolute plugin directory and run
+WordPress validates [ordinary uploads](HOOKS.md#filters), resolves package paths, rewrites HTML
+and CSS, and sets response headers. For other files `AssetResponse` plans the HTTP response and
+streams the selected bytes. It ships with its license under `includes/vendor/content-delivery`.
+To verify those files, check out
+[Content Delivery fe26b9c87](https://github.com/ateeducacion/exelearning-content-delivery/tree/fe26b9c877174f7b351dd2832fe88b8a2aec1687)
+and set `PLUGIN` to the absolute plugin directory. Omit `--check` to refresh both files.
 
 ```sh
-php tools/embed.php ExeLearningWP "$PLUGIN/includes/vendor/content-delivery"
+php tools/embed.php ExeLearningWP "$PLUGIN/includes/vendor/content-delivery" --check
 ```
 
 ## Embedded editor
 
-The version of the editor in `.editor-version` is unchanged. The published viewer ships its own
-isolation. Editor previews require a compatible build of eXeLearning. A browser-only preview
-can reuse the editor's existing files locally. A build using the hosted preview protocol gets
-`previewSnapshot` from the bootstrap page when pretty permalinks are enabled.
+The trusted editor reads the selected attachment. It builds previews from the current document
+and local assets in the browser, including unsaved edits. Refresh and detached preview use the
+same approach with plain and pretty permalinks. Opening a preview never uploads a draft ZIP.
+Saving still uses the WordPress REST nonce and requires permission to edit the attachment.
+The editor and WordPress retain those credentials outside the package.
 
-| Route under `exelearning/v1` | Access and result |
-| --- | --- |
-| `POST preview-session/{attachmentId}` | Upload a complete ZIP in `snapshot`. Pass `previewId` to replace it. Returns `previewId` and `previewUrl`. |
-| `DELETE preview-session/{attachmentId}/{previewId}` | Revoke the current user's preview of that attachment. |
-| `GET preview/{previewId}/{path}` | Read a file using the private link. No login or nonce is needed for reads. |
+The first editor revision with local opaque preview was
+[e71f09c37](https://github.com/ateeducacion/exelearning/commit/e71f09c37d44b4652c11e39424a84b22b7606af0).
+For this plugin use the matching editor revision in [Reproducing the player](#reproducing-the-player)
+or a compatible release with the identical player. The existing `v4.0.6` pin predates isolation.
+It used a service worker or blob URL and allowed same-origin access. No numbered compatible
+release is pinned yet. Before rollout, publish the matching editor first and update
+`.editor-version` and the Playground blueprint together.
 
-Management requires upload permission and permission to edit the attachment. The browser sends
-the REST nonce only with management requests. Only the same author and attachment can replace or
-delete the snapshot. Treat the URL as a secret. Anyone with the URL can read the draft until
-revocation or 30 minutes of inactivity. An expired read fails and the next upload collects expired
-directories. Do not put draft URLs in analytics or public caches. Use a private system temporary
-directory outside the web root. See [upload limits](HOOKS.md#filters). Server, proxy and PHP
-upload limits still apply. New uploads can temporarily need space for two copies during replacement.
+At runtime the plugin requires both `dist/static/index.html` and `dist/static/app/preview.html`
+for editing and editor-based exports. A legacy or missing bundle leaves published packages
+and ELPX downloads available. `make package` also runs `make check-editor-viewer` to compare
+the embedded manifest and both player bundles byte for byte. Replace the whole plugin directory
+on upgrade so files from different builds cannot mix. Purge cached viewer pages and scripts.
+
+Sites that tested an earlier draft of this PR lose access to its temporary preview URLs on
+upgrade. Remove any remaining private files for that test site from the system temporary
+directory using the site's maintenance process. The former directory was named
+`exelearning-preview-` followed by `wp_hash( ABSPATH . '|' . get_current_blog_id() )`.
+Check the site and directory owner first. Published packages and uploads need no migration.
 
 ## Reproducing the player
 
@@ -108,3 +117,8 @@ The CI workflow verifies the two bundles against an independently pinned build h
 `make test-e2e ARGS=opaque-preview.spec.js` verifies the user flows in Chromium and Firefox.
 It checks the SHA-256 of [Signal Studio](https://raw.githubusercontent.com/ateeducacion/elpx-test-corpus/63578decd28e2dac6c231321f4cd5fbb53884125/corpus/valid/preview-isolation.elpx) before import and stubs the
 media provider. For offline runs, put the same file at `tests/fixtures/preview-isolation.elpx`.
+
+Run `make test-editor-preview` with the paired editor built. It opens Signal Studio from the
+Media Library, edits the document twice, checks the preview and detached tab for an opaque
+origin and watches for unexpected requests to WordPress. In a source checkout without the
+editor, the normal E2E suite checks the missing-editor redirect instead.

@@ -53,6 +53,10 @@ EXELEARNING_EDITOR_REF=vX.Y.Z EXELEARNING_EDITOR_REF_TYPE=tag make build-editor
 EXELEARNING_EDITOR_REF=my-feature EXELEARNING_EDITOR_REF_TYPE=branch make build-editor
 ```
 
+This branch requires a [matching editor and player](docs/preview-serving-contract.md#embedded-editor).
+Run `make check-editor-viewer` after building. The existing `v4.0.6` editor pin lacks isolated
+preview and cannot be packaged with this branch.
+
 > **Important:** For production use, always install an official release from [Releases](https://github.com/exelearning/wp-exelearning/releases): release packages include the embedded editor pre-built under `dist/static/`, and that bundle is the only editor the plugin ever uses. The plugin never downloads editor code at runtime, and administrators cannot update the editor independently of the plugin — updating the editor means updating the plugin (a new plugin release is published automatically for every editor release). Source checkouts do not contain `dist/static/`; build it with `make build-editor` as shown above. See [ADR-72-01](docs/architecture/adr/ADR-72-01-bundle-editor-exclusively-in-release-packages.md).
 
 ## Usage
@@ -94,6 +98,7 @@ all attributes, and examples.
 ### Preview isolation
 
 Published packages run author and theme scripts in a sandbox with an opaque origin.
+The paired editor builds unsaved previews in the browser, including previews opened in a new tab.
 Supported external videos open in place on click. Use **Open in new tab** in the Media Library
 for a standalone player. Package storage is temporary. On servers that ignore `.htaccess`,
 block direct access to extracted documents before publishing untrusted material.

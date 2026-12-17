@@ -61,6 +61,9 @@ by the trusted host after it validates the request.
 At `3f622f0`, `tests/e2e/opaque-preview.spec.js` checks the origin, script output, new tab,
 range responses and player position using [Signal Studio](https://github.com/ateeducacion/elpx-test-corpus/blob/63578decd28e2dac6c231321f4cd5fbb53884125/corpus/valid/preview-isolation.elpx).
 `tests/unit/ElpFileServiceTest.php` exercises streaming extraction with a bounded PHP heap.
+In browser tests the released `v4.0.6` editor used a worker or blob URL and allowed
+same-origin scripts. The paired static editor previews unsaved text locally with an
+opaque origin. Neither editor submitted a temporary archive.
 
 ## Decision
 
@@ -68,7 +71,8 @@ Use an iframe sandbox without `allow-same-origin` and a
 [response sandbox](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/sandbox)
 on package documents. Use the same rule for a direct visit. Keep player creation and the
 editor's REST credentials outside the package. A new viewer tab owns its own host.
-Treat temporary previews as private links with a finite idle lifetime.
+Build unsaved previews in the embedded editor. Remove the draft upload, storage and
+serving routes. Require a compatible editor and a matching player at packaging time.
 
 ## Consequences
 
@@ -84,23 +88,24 @@ Opening the raw document has no media host.
 
 ### Neutral
 
-The ELPX format, shortcode parameters, block attributes and editor release pin stay unchanged.
+The ELPX format, shortcode parameters, block attributes and WordPress save flow stay unchanged.
 
 ## Risks
 
 A server that exposes raw extracted documents bypasses the response policy. Verify the deployment
 rules in the [serving contract](../../preview-serving-contract.md). A course may still send network
-requests. Protect draft URLs like the draft itself.
+requests. Mixing files from incompatible plugin builds can bypass the missing-editor check.
 
 ## Validation
 
-Run `make test-coverage`, `npm run test:js`, `make test-e2e` and the bundle verifier. In a real
-browser also check provider playback and seeking with a large local video.
+Run `make test-coverage`, `npm run test:js`, `make test-e2e` and the bundle verifier.
+Use `make test-editor-preview` with a matching build to exercise unsaved changes, refresh
+and detachment. In a real browser also check provider playback and seeking with a large local video.
 
 ## Follow-up work
 
-Before release verify the chosen editor build and the upstream media source tag. Check Playground
-separately because delivery through a service worker depends on the frame's origin.
+Release the compatible editor first and update the release pin and Playground blueprint together.
+Check Playground separately because delivery through a service worker depends on the frame's origin.
 
 ## References
 

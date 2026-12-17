@@ -35,6 +35,7 @@ Packages are plain WordPress **attachments** — there is no custom post type.
 | Route | Method | Permission |
 |-------|--------|------------|
 | `/content/{hash}/{file}` | GET | public (hash is the capability) |
+| `/viewer/{hash}` | GET | public wrapper around the sandboxed package |
 | `/save/{id}` | POST | `edit_post` on the attachment |
 | `/create` | POST | `upload_files` |
 | `/elp-data/{id}` | GET | `edit_post` |
@@ -82,6 +83,9 @@ is only a reminder, not a build.
   from the clone's HEAD (used by `make up`; keeps the existing build when offline).
 - `EXELEARNING_EDITOR_REF` / `_REF_TYPE` (`auto`, `branch`, `tag`; env or `.env`)
   choose the ref, default `main`. Releases pin the editor tag in `.editor-version`.
+- `make check-editor-viewer` checks the detached preview page and paired player
+  files before packaging. Use `make test-editor-preview` with a matching build
+  to verify unsaved edits stay in the browser.
 
 ## Local environment
 
