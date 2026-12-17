@@ -104,7 +104,7 @@ Check the site and directory owner first. Published packages and uploads need no
 The library under `assets/js/exe_external_media/` is the same distribution used by the
 [Moodle plugin](https://github.com/ateeducacion/moodle-mod_exelearning/pull/1) development build.
 The source is dual licensed under AGPL-3.0-or-later or GPL-3.0-or-later.
-The bundles come from [eXeLearning f2cc20560](https://github.com/ateeducacion/exelearning/tree/f2cc2056055f855c91c9db584ccf16d7aa9b037a).
+The bundles come from [eXeLearning 718990b39](https://github.com/ateeducacion/exelearning/tree/718990b39f3bbc9dcaf7288af449287039b7e430).
 In a clean checkout of that revision, with the plugin directory in `$PLUGIN`, run
 
 ```sh
