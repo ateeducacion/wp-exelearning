@@ -133,6 +133,7 @@ class MediaLibraryTest extends WP_UnitTestCase {
 		$this->assertEquals( 'course', $result['exelearning']['resource_type'] );
 		$this->assertTrue( $result['exelearning']['has_preview'] );
 		$this->assertArrayHasKey( 'preview_url', $result['exelearning'] );
+		$this->assertStringContainsString( 'exelearning/v1/viewer/', $result['exelearning']['viewer_url'] );
 	}
 
 	/**
@@ -201,6 +202,8 @@ class MediaLibraryTest extends WP_UnitTestCase {
 		$output = ob_get_clean();
 
 		$this->assertStringContainsString( '<iframe', $output );
+		$this->assertStringContainsString( 'sandbox="' . ExeLearning_Content_Proxy::SANDBOX . '"', $output );
+		$this->assertStringNotContainsString( 'allow-same-origin', $output );
 		$this->assertStringContainsString( 'sandbox=', $output );
 		$this->assertStringContainsString( 'allow-downloads', $output );
 		$this->assertStringContainsString( 'referrerpolicy="no-referrer"', $output );

@@ -57,6 +57,10 @@
 /test-results
 /tests
 
+# Previous release and source archives in the working directory.
+/exelearning-*.zip
+/wp-exelearning*.zip
+
 # Dependencies and build inputs. Only the built editor in dist/static/ ships;
 # the sources it is built from live in the exelearning/ submodule.
 /exelearning
@@ -92,6 +96,7 @@ node_modules
 sftp-config.json
 *.elpx
 
+/assets/js/exe_external_media/verify.mjs
 /stryker.config.json
 /.stryker-tmp/
 /reports/mutation/

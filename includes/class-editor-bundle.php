@@ -24,13 +24,6 @@ if ( ! defined( 'WPINC' ) ) {
 class ExeLearning_Editor_Bundle {
 
 	/**
-	 * Asset directories, at least one of which a valid bundle must contain.
-	 *
-	 * @var string[]
-	 */
-	const ASSET_DIRS = array( 'app', 'libs', 'files' );
-
-	/**
 	 * Directory standing in for the plugin directory under PHPUnit.
 	 *
 	 * @internal Test seam. Not part of the plugin's public API.
@@ -50,22 +43,20 @@ class ExeLearning_Editor_Bundle {
 	/**
 	 * Whether a valid editor bundle is available.
 	 *
-	 * Requires a readable index.html plus at least one of the expected asset
-	 * directories, so a stray or truncated dist/static/ is rejected.
+	 * Legacy builds lack the detached preview page and run package scripts
+	 * on the WordPress origin. Packaging also checks the exact player build.
 	 *
 	 * @return bool
 	 */
 	public static function is_available() {
 		$path = static::get_path();
-		if ( ! is_readable( $path . 'index.html' ) ) {
-			return false;
-		}
-		foreach ( self::ASSET_DIRS as $dir ) {
-			if ( is_dir( $path . $dir ) ) {
-				return true;
+		foreach ( array( 'index.html', 'app/preview.html' ) as $file ) {
+			if ( ! is_file( $path . $file ) || ! is_readable( $path . $file ) ) {
+				return false;
 			}
 		}
-		return false;
+		// The bootstraps report a corrupt index as a template error after reading it.
+		return filesize( $path . 'app/preview.html' ) > 0;
 	}
 
 	/**

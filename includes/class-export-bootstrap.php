@@ -158,12 +158,12 @@ class ExeLearning_Export_Bootstrap {
 	 */
 	private function load_editor_template() {
 		$static_index = ExeLearning_Editor_Bundle::get_path() . 'index.html';
-		if ( ! file_exists( $static_index ) ) {
+		if ( ! ExeLearning_Editor_Bundle::is_available() ) {
 			wp_die( esc_html__( 'Static eXeLearning editor not installed.', 'exelearning' ), '', array( 'response' => 503 ) );
 		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$template = file_get_contents( $static_index );
-		if ( false === $template ) {
+		if ( false === $template || '' === $template ) {
 			wp_die( esc_html__( 'Failed to load editor template.', 'exelearning' ), '', array( 'response' => 500 ) );
 		}
 		return $template;

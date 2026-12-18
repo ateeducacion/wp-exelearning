@@ -7,6 +7,11 @@
 ( function () {
 	'use strict';
 
+	// Only the package frames rendered by the plugin can request a player.
+	if ( window.exeExternalMediaHost ) {
+		window.exeExternalMediaHost.observe( '[data-exe-player] > iframe[sandbox]' );
+	}
+
 	/**
 	 * Promote a deferred frame: load it, reveal it and drop the poster.
 	 *
@@ -49,12 +54,14 @@
 			return;
 		}
 
-		if ( iframe.requestFullscreen ) {
-			iframe.requestFullscreen();
-		} else if ( iframe.webkitRequestFullscreen ) {
-			iframe.webkitRequestFullscreen();
-		} else if ( iframe.msRequestFullscreen ) {
-			iframe.msRequestFullscreen();
+		// The inline player is a sibling of the package frame.
+		var player = iframe.closest( '[data-exe-player]' ) || iframe;
+		if ( player.requestFullscreen ) {
+			player.requestFullscreen();
+		} else if ( player.webkitRequestFullscreen ) {
+			player.webkitRequestFullscreen();
+		} else if ( player.msRequestFullscreen ) {
+			player.msRequestFullscreen();
 		}
 	}
 

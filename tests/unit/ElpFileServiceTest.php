@@ -19,6 +19,40 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 	 */
 	private $service;
 
+	/** @var string Directory holding temporary streaming fixtures. */
+	private $stream_dir;
+
+	/** Remove the archive and all extracted files even after a failed assertion. */
+	public function tear_down() {
+		if ( $this->stream_dir ) {
+			ExeLearning_Filesystem::recursive_delete( $this->stream_dir );
+		}
+		parent::tear_down();
+	}
+
+	/** Stream a compressed asset larger than the allowed increase in PHP memory. */
+	public function test_extract_streams_large_entries() {
+		$this->stream_dir = trailingslashit( get_temp_dir() ) . 'exe-stream-' . wp_generate_uuid4();
+		wp_mkdir_p( $this->stream_dir );
+		$source = $this->stream_dir . '/video.mp4';
+		$target = $this->stream_dir . '/out/';
+		$path   = $this->stream_dir . '/test.elpx';
+		for ( $i = 0; $i < 16; ++$i ) {
+			file_put_contents( $source, str_repeat( chr( $i ), MB_IN_BYTES ), FILE_APPEND );
+		}
+		$zip = new ZipArchive();
+		$this->assertTrue( $zip->open( $path, ZipArchive::CREATE ) );
+		$zip->addFile( $source, 'media/video.mp4' );
+		$zip->addFromString( 'empty.txt', '' );
+		$zip->close();
+
+		$before = memory_get_peak_usage();
+		$this->assertTrue( $this->service->extract( $path, $target ) );
+		$this->assertLessThan( 8 * MB_IN_BYTES, memory_get_peak_usage() - $before );
+		$this->assertSame( hash_file( 'sha256', $source ), hash_file( 'sha256', $target . 'media/video.mp4' ) );
+		$this->assertSame( 0, filesize( $target . 'empty.txt' ) );
+	}
+
 	/**
 	 * Test fixture path for v3 ELP.
 	 *
@@ -611,7 +645,7 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 		$method = new ReflectionMethod( ExeLearning_Elp_File_Service::class, 'extract_entry' );
 		$method->setAccessible( true );
 
-		$result = $method->invoke( $this->service, new ZipArchive(), 0, 'media/', $destination );
+		$result = $method->invoke( $this->service, new ZipArchive(), 0, 'media/', $destination, 0 );
 
 		$this->assertTrue( $result );
 		$this->assertDirectoryExists( $destination . '/media' );

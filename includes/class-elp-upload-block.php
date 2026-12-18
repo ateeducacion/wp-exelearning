@@ -23,6 +23,7 @@ class ExeLearning_Elp_Upload_Block {
 		add_action( 'init', array( $this, 'register_block' ) );
 		add_action( 'init', array( $this, 'register_frontend_scripts' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_block_scripts' ) );
+		add_action( 'enqueue_block_assets', array( $this, 'enqueue_canvas_host' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_frontend_styles' ) );
 	}
 
@@ -56,14 +57,28 @@ class ExeLearning_Elp_Upload_Block {
 			EXELEARNING_VERSION,
 			true
 		);
-		// Fullscreen and click-to-load poster for every embed, block or shortcode.
 		wp_register_script(
-			'exelearning-embed',
-			plugins_url( '../assets/js/exelearning-embed.js', __FILE__ ),
+			'exelearning-media-host',
+			plugins_url( 'assets/js/exe_external_media/exe-external-media-host.min.js', EXELEARNING_PLUGIN_FILE ),
 			array(),
 			EXELEARNING_VERSION,
 			true
 		);
+		// Fullscreen and click-to-load poster for every embed, block or shortcode.
+		wp_register_script(
+			'exelearning-embed',
+			plugins_url( '../assets/js/exelearning-embed.js', __FILE__ ),
+			array( 'exelearning-media-host' ),
+			EXELEARNING_VERSION,
+			true
+		);
+	}
+
+	/** The package sends its handshake to its immediate parent, the editor canvas in Block API v3. */
+	public function enqueue_canvas_host() {
+		if ( is_admin() ) {
+			wp_enqueue_script( 'exelearning-media-host' );
+		}
 	}
 
 	/**
@@ -83,9 +98,15 @@ class ExeLearning_Elp_Upload_Block {
 		wp_enqueue_script(
 			'exelearning-elp-block',
 			plugins_url( 'assets/js/elp-upload.js', EXELEARNING_PLUGIN_FILE ),
-			array( 'wp-blocks', 'wp-element', 'wp-block-editor', 'wp-components', 'wp-i18n', 'exelearning-editor', 'exelearning-download' ),
+			array( 'wp-blocks', 'wp-element', 'wp-block-editor', 'wp-components', 'wp-i18n', 'exelearning-editor', 'exelearning-download', 'exelearning-media-host' ),
 			EXELEARNING_VERSION,
 			true
+		);
+
+		wp_localize_script(
+			'exelearning-elp-block',
+			'exeLearningBlockEditor',
+			array( 'sandbox' => ExeLearning_Content_Proxy::SANDBOX )
 		);
 
 		// Load JavaScript translations the standard way: WordPress serves the
@@ -373,7 +394,7 @@ class ExeLearning_Elp_Upload_Block {
 		wp_enqueue_script( 'exelearning-embed-loader' );
 
 		wp_enqueue_script( 'exelearning-embed' );
-		$html .= '<div class="exelearning-embed-loader">';
+		$html .= '<div class="exelearning-embed-loader" data-exe-player>';
 		$html .= sprintf(
 			'<iframe
                 src="%s"
@@ -381,12 +402,14 @@ class ExeLearning_Elp_Upload_Block {
                 style="width: 100%%; height: %dpx; border: 1px solid #ddd; border-radius: 4px;"
                 title="%s"
                 loading="lazy"
-                sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"
+                sandbox="%s"
+                onload="this.dataset.exeLoaded=1"
                 referrerpolicy="no-referrer"
             ></iframe>',
 			$this->build_preview_url( $data ),
 			$data['height'],
-			esc_attr( get_the_title( $data['attachment_id'] ) )
+			esc_attr( get_the_title( $data['attachment_id'] ) ),
+			esc_attr( ExeLearning_Content_Proxy::SANDBOX )
 		);
 		$html .= sprintf(
 			'<div class="exelearning-embed-loader__spinner" role="status" aria-live="polite">%s</div>',

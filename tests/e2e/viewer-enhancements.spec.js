@@ -151,17 +151,17 @@ test( 'block editor: toggling fullscreen adds a working button inside the canvas
         } );
     expect( iconFont.toLowerCase() ).toContain( 'dashicons' );
 
-    // Clicking must request fullscreen on the real preview iframe. The stub
+    // Clicking must request fullscreen on the preview and its inline media. The stub
     // goes on the prototype inside the canvas rather than on the element: the
     // editor re-renders the block freely, and a stub pinned to one node
     // disappears with it, which made this assertion flaky.
     await canvas.locator( 'body' ).evaluate( function() {
         window.__exeFullscreenRequests = [];
-        window.HTMLIFrameElement.prototype.requestFullscreen = function() {
+        window.HTMLElement.prototype.requestFullscreen = function() {
             // Identify it by where it sits, so the assertion is about the
             // preview and not just "some iframe went fullscreen".
             window.__exeFullscreenRequests.push(
-                !! this.closest( '.exelearning-block-preview' )
+                !! this.closest( '.exelearning-block-preview' ) && !! this.querySelector( ':scope > iframe' )
             );
             return Promise.resolve();
         };

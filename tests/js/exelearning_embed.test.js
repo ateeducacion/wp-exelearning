@@ -11,7 +11,7 @@
 // document, so it is imported once for the whole file -- exactly as a page enqueues it
 // once -- and every test drives it through the DOM.
 
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const path = require( 'path' );
 const { pathToFileURL } = require( 'url' );
@@ -21,7 +21,9 @@ const EMBED = pathToFileURL(
 ).href;
 
 /** Load the script, which binds its delegated listener on import. */
+const observedSelectors = [];
 beforeAll( async () => {
+	window.exeExternalMediaHost = { observe: selector => observedSelectors.push( selector ) };
 	await import( /* @vite-ignore */ EMBED );
 } );
 
@@ -94,6 +96,18 @@ describe( 'exelearning-embed: the fullscreen button', () => {
 		click( document.querySelector( '#exelearning-1 .exelearning-fullscreen-btn' ) );
 
 		expect( neighbor.length ).toBe( 0 );
+	} );
+
+	it( 'keeps the inline player beside its frame in fullscreen', () => {
+		document.body.innerHTML = embedMarkup( { id: 'preview', fullscreen: true } );
+		const frame = document.querySelector( 'iframe' );
+		const player = document.createElement( 'div' );
+		player.dataset.exePlayer = '';
+		frame.replaceWith( player );
+		player.appendChild( frame );
+		player.requestFullscreen = vi.fn();
+		click( document.querySelector( '.exelearning-fullscreen-btn' ) );
+		expect( player.requestFullscreen ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'fullscreens the frame of the embed it belongs to', () => {
@@ -238,4 +252,14 @@ describe( 'exelearning-embed: embeds added after load', () => {
 
 		expect( frame.length ).toBe( 1 );
 	} );
+} );
+
+it( 'observes only sandboxed package frames directly inside a plugin player', () => {
+	document.body.innerHTML = '<div data-exe-player><iframe sandbox="allow-scripts"></iframe></div>' +
+		'<iframe sandbox="allow-scripts"></iframe><div data-exe-player><iframe></iframe></div>' +
+		'<div data-exe-player><div><iframe sandbox="allow-scripts"></iframe></div></div>';
+	expect( observedSelectors ).toHaveLength( 1 );
+	const frames = document.querySelectorAll( observedSelectors[ 0 ] );
+	expect( frames ).toHaveLength( 1 );
+	expect( frames[ 0 ] ).toBe( document.querySelector( 'iframe' ) );
 } );

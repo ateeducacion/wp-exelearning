@@ -36,8 +36,6 @@ function isPluginUrl(url) {
  * recorded, never fail the test:
  *  - ERR_BLOCKED_BY_CLIENT: ad-blocker / browser-extension blocking.
  *  - CSP "report-only": non-blocking policy reports.
- *  - the known iframe sandbox note (allow-scripts + allow-same-origin): this PR
- *    does not change the sandbox, so the warning is expected and tolerated.
  *
  * @param {string} text Message or error text.
  * @return {boolean} Whether the message is a tolerated non-plugin warning.
@@ -47,8 +45,7 @@ function isTolerated(text) {
 	return (
 		lower.includes('err_blocked_by_client') ||
 		lower.includes('report-only') ||
-		lower.includes('report only') ||
-		(lower.includes('allow-scripts') && lower.includes('allow-same-origin'))
+		lower.includes('report only')
 	);
 }
 
