@@ -236,6 +236,11 @@ test(paired ? 'previews unsaved edits locally' : 'refuses a missing or legacy ed
 	await edit.click();
 	const editor = page.frameLocator('#exelearning-editor-iframe');
 	await expect(editor.locator('body')).toContainText('Signal Studio', { timeout: 30000 });
+	// Signal Studio asks to install its theme before the document becomes ready.
+	const prompt = editor.locator('#modalConfirm');
+	const title = await editor.locator('html').evaluate(() => window._('Import style'));
+	await expect(prompt.locator('.modal-title')).toHaveText(title, { timeout: 15000 });
+	await prompt.locator('.confirm').click();
 	const addText = text => editor.locator('html').evaluate(async (_, text) => {
 		await window.eXeLearning.documentReady;
 		const bridge = window.eXeLearning.app.project._yjsBridge;
