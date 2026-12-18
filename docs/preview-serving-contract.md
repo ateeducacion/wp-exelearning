@@ -2,6 +2,11 @@
 
 ## Published packages
 
+**Anyone with a published package URL can open it.** WordPress can restrict the
+page, attachment metadata and editing separately. Marking a page private does
+not restrict the viewer or content URL. Publish only material intended for
+anyone with the link.
+
 Both the shortcode and block load a document from `exelearning/v1/content/{hash}/index.html`.
 The Media Library's new-tab link opens `exelearning/v1/viewer/{hash}`. This small WordPress page
 hosts the same frame and player. A direct visit to the content URL still gets a
@@ -81,7 +86,7 @@ The editor and WordPress retain those credentials outside the package.
 
 The first editor revision with local opaque preview was
 [e71f09c37](https://github.com/ateeducacion/exelearning/commit/e71f09c37d44b4652c11e39424a84b22b7606af0).
-For this branch use complete eXeLearning [cdabf9886](https://github.com/ateeducacion/exelearning/commit/cdabf98868e1b1abc38a553f9e93d0715f7907c1)
+For this branch use complete eXeLearning [361ccd93a](https://github.com/ateeducacion/exelearning/commit/361ccd93af0b7d401f497824f0a69056e40b8026)
 or a release containing those changes and the identical player. The player revision alone
 does not identify the editor. The existing `v4.0.6` pin predates isolation.
 It used a service worker or blob URL and allowed same-origin access. No numbered compatible

@@ -98,6 +98,7 @@ all attributes, and examples.
 ### Preview isolation
 
 Published packages run author and theme scripts in a sandbox with an opaque origin.
+Anyone with the package URL can read it, even when the containing page is private.
 The paired editor builds unsaved previews in the browser, including previews opened in a new tab.
 Supported external videos open in place on click. Use **Open in new tab** in the Media Library
 for a standalone player. Package storage is temporary. On servers that ignore `.htaccess`,
