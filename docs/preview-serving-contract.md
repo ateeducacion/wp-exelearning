@@ -81,8 +81,9 @@ The editor and WordPress retain those credentials outside the package.
 
 The first editor revision with local opaque preview was
 [e71f09c37](https://github.com/ateeducacion/exelearning/commit/e71f09c37d44b4652c11e39424a84b22b7606af0).
-For this plugin use the matching editor revision in [Reproducing the player](#reproducing-the-player)
-or a compatible release with the identical player. The existing `v4.0.6` pin predates isolation.
+For this branch use complete eXeLearning [cdabf9886](https://github.com/ateeducacion/exelearning/commit/cdabf98868e1b1abc38a553f9e93d0715f7907c1)
+or a release containing those changes and the identical player. The player revision alone
+does not identify the editor. The existing `v4.0.6` pin predates isolation.
 It used a service worker or blob URL and allowed same-origin access. No numbered compatible
 release is pinned yet. Before rollout, publish the matching editor first and update
 `.editor-version` and the Playground blueprint together.
@@ -104,7 +105,7 @@ Check the site and directory owner first. Published packages and uploads need no
 The library under `assets/js/exe_external_media/` is the same distribution used by the
 [Moodle plugin](https://github.com/ateeducacion/moodle-mod_exelearning/pull/1) development build.
 The source is dual licensed under AGPL-3.0-or-later or GPL-3.0-or-later.
-The bundles come from [eXeLearning 718990b39](https://github.com/ateeducacion/exelearning/tree/718990b39f3bbc9dcaf7288af449287039b7e430).
+The bundles come from [eXeLearning 28b2b7c6d](https://github.com/ateeducacion/exelearning/tree/28b2b7c6db156def05b2a332ca3e8abfdec2ed5c).
 In a clean checkout of that revision, with the plugin directory in `$PLUGIN`, run
 
 ```sh
