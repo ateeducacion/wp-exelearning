@@ -86,7 +86,7 @@ The editor and WordPress retain those credentials outside the package.
 
 The first editor revision with local opaque preview was
 [e71f09c37](https://github.com/ateeducacion/exelearning/commit/e71f09c37d44b4652c11e39424a84b22b7606af0).
-For this branch use complete eXeLearning [361ccd93a](https://github.com/ateeducacion/exelearning/commit/361ccd93af0b7d401f497824f0a69056e40b8026)
+For this branch use complete eXeLearning [a48be0ebd](https://github.com/ateeducacion/exelearning/commit/a48be0ebd58f1fecb8413ae74231e9db0df40d3e)
 or a release containing those changes and the identical player. The player revision alone
 does not identify the editor. The existing `v4.0.6` pin predates isolation.
 It used a service worker or blob URL and allowed same-origin access. No numbered compatible
