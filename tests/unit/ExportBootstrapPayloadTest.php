@@ -212,6 +212,20 @@ class ExportBootstrapPayloadTest extends WP_UnitTestCase {
 		$method->invoke( $this->bootstrap );
 	}
 
+	/** A truncated index is a template error in both editor entry points. */
+	public function test_export_rejects_an_empty_template() {
+		ExeLearning_Bundle_Fixture::create();
+		ExeLearning_Bundle_Fixture::write( 'index.html', '' );
+		$_GET = array(
+			'exe_export'    => '1',
+			'attachment_id' => (string) $this->make_elpx_attachment(),
+		);
+
+		$this->expectException( WPDieException::class );
+		$this->expectExceptionMessage( esc_html__( 'Failed to load editor template.', 'exelearning' ) );
+		$this->bootstrap->build_page();
+	}
+
 	/** A direct export request must reject an editor with legacy preview privileges. */
 	public function test_export_rejects_an_incompatible_editor() {
 		ExeLearning_Bundle_Fixture::create();

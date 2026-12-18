@@ -51,11 +51,12 @@ class ExeLearning_Editor_Bundle {
 	public static function is_available() {
 		$path = static::get_path();
 		foreach ( array( 'index.html', 'app/preview.html' ) as $file ) {
-			if ( ! is_file( $path . $file ) || ! is_readable( $path . $file ) || ! filesize( $path . $file ) ) {
+			if ( ! is_file( $path . $file ) || ! is_readable( $path . $file ) ) {
 				return false;
 			}
 		}
-		return true;
+		// The bootstraps report a corrupt index as a template error after reading it.
+		return filesize( $path . 'app/preview.html' ) > 0;
 	}
 
 	/**

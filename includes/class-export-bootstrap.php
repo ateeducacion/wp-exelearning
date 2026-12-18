@@ -163,7 +163,7 @@ class ExeLearning_Export_Bootstrap {
 		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$template = file_get_contents( $static_index );
-		if ( false === $template ) {
+		if ( false === $template || '' === $template ) {
 			wp_die( esc_html__( 'Failed to load editor template.', 'exelearning' ), '', array( 'response' => 500 ) );
 		}
 		return $template;
