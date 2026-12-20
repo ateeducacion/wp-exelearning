@@ -489,6 +489,14 @@ msgid "Failed to save the file."
 msgstr "Errorea fitxategia gordetzean."
 
 #: includes/class-exelearning-editor.php
+msgid "The editor did not respond. Nothing was sent. Try saving again."
+msgstr "Editoreak ez du erantzun. Ez da ezer bidali. Saiatu berriro gordetzen."
+
+#: includes/class-exelearning-editor.php
+msgid "WordPress did not confirm the save. Check the file before trying again."
+msgstr "WordPressek ez du baieztatu fitxategia gorde denik. Egiaztatu fitxategia berriro saiatu aurretik."
+
+#: includes/class-exelearning-editor.php
 msgid "You have unsaved changes. Are you sure you want to close?"
 msgstr "Gorde gabeko aldaketak dituzu. Ziur zaude itxi nahi duzula?"
 

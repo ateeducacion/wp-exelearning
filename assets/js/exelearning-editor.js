@@ -27,6 +27,7 @@
 		editorOrigin: '*',
 		requestCounter: 0,
 		exportRequestId: null,
+		exportTimer: null,
 
 		init: function() {
 			this.modal = $( '#exelearning-editor-modal' );
@@ -204,7 +205,7 @@
 
 			this.currentAttachmentId = attachmentId;
 			this.documentReady = false;
-			this.exportRequestId = null;
+			this.clearExport();
 			this.editorOrigin = '*';
 
 			const baseEditorUrl =
@@ -276,7 +277,7 @@
 			this.hasUnsavedChanges = false;
 			$( 'body' ).removeClass( 'exelearning-editor-open' );
 			this.currentAttachmentId = null;
-			this.exportRequestId = null;
+			this.clearExport();
 			this.isSaving = false;
 			if ( this.saveBtn.length ) {
 				this.saveBtn.prop( 'disabled', false );
@@ -296,6 +297,12 @@
 			}
 		},
 
+		clearExport: function() {
+			clearTimeout( this.exportTimer );
+			this.exportTimer = null;
+			this.exportRequestId = null;
+		},
+
 		requestSave: function() {
 			if ( ! this.documentReady || this.isSaving || ! this.iframe.length ) {
 				return;
@@ -303,6 +310,13 @@
 
 			this.setSavingState( true );
 			this.exportRequestId = this.nextRequestId( 'export' );
+			// Only the editor gets a deadline. An upload may already have reached WordPress.
+			this.exportTimer = setTimeout( () => {
+				this.clearExport();
+				this.hasUnsavedChanges = true;
+				this.setSavingState( false );
+				this.showLoadingError( exelearningEditorVars.i18n?.exportTimeout || this.saveFailedText() );
+			}, 60000 );
 			this.postToEditor( {
 				type: 'REQUEST_EXPORT',
 				data: { format: 'elpx' },
@@ -333,6 +347,10 @@
 
 			switch ( data.type ) {
 				case 'EXELEARNING_READY':
+					if ( this.exportRequestId ) {
+						this.clearExport();
+						this.setSavingState( false );
+					}
 					this.documentReady = false;
 					this.saveBtn.prop( 'disabled', true );
 					this.postToEditor( {
@@ -351,6 +369,10 @@
 				case 'DOCUMENT_LOAD_ERROR':
 				case 'DOCUMENT_LOADED':
 					this.documentReady = data.type === 'DOCUMENT_LOADED' && data.projectImported === true;
+					if ( ! this.documentReady && this.exportRequestId ) {
+						this.clearExport();
+						this.setSavingState( false );
+					}
 					this.saveBtn.prop( 'disabled', ! this.documentReady || this.isSaving );
 					if ( this.documentReady ) {
 						this.hasUnsavedChanges = !! data.isDirty;
@@ -377,7 +399,7 @@
 					if ( ! this.exportRequestId || data.requestId !== this.exportRequestId ) {
 						return;
 					}
-					this.exportRequestId = null;
+					this.clearExport();
 					if ( data.type === 'REQUEST_EXPORT_ERROR' || data.error ||
 						! ( data.bytes instanceof ArrayBuffer || ArrayBuffer.isView( data.bytes ) ) || ! data.bytes.byteLength ) {
 						this.setSavingState( false );
@@ -409,14 +431,18 @@
 					headers: { 'X-WP-Nonce': exelearningEditorVars.nonce },
 					body: formData,
 					credentials: 'same-origin',
-				} );
+				} ).catch( () => null );
 
 				// An error page from the web server (413, 502) is not JSON.
-				const result = await response.json().catch( () => null );
+				const result = await response?.json().catch( () => null );
 				if ( frame !== this.iframe[0] ) {
 					return;
 				}
-				if ( ! response.ok || ! result?.success ) {
+				if ( ! response || ( response.ok && typeof result?.success !== 'boolean' ) ||
+					( ! result && response.status >= 500 ) ) {
+					throw new Error( exelearningEditorVars.i18n?.saveUnknown || this.saveFailedText() );
+				}
+				if ( ! response.ok || result?.success !== true ) {
 					throw new Error( result?.message || `${ this.saveFailedText() } (${ response.status })` );
 				}
 
@@ -430,6 +456,7 @@
 				if ( frame !== this.iframe[0] ) {
 					return;
 				}
+				this.hasUnsavedChanges = true;
 				console.error( 'ExeLearningEditor: Save failed', error );
 				this.setSavingState( false );
 				this.showLoadingError( error.message || this.saveFailedText() );

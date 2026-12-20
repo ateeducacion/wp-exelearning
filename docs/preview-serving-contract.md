@@ -87,7 +87,7 @@ The editor and WordPress retain those credentials outside the package.
 
 The first editor revision with local opaque preview was
 [e71f09c37](https://github.com/ateeducacion/exelearning/commit/e71f09c37d44b4652c11e39424a84b22b7606af0).
-For this branch use complete eXeLearning [0ba2f7d17](https://github.com/ateeducacion/exelearning/commit/0ba2f7d17b54515d81197c07683b9a7d1b3cd59e)
+For this branch use complete eXeLearning [e277695be](https://github.com/ateeducacion/exelearning/commit/e277695be7e211461986433b7715dae3c0b47a7d)
 or a release containing those changes and the identical player. With the Save button hidden,
 Ctrl/Cmd+S must reach WordPress without downloading a local copy. The player revision alone
 does not identify the editor. The existing `v4.0.6` pin predates isolation.
@@ -100,6 +100,12 @@ frame wait for `DOCUMENT_LOADED` with `projectImported: true` before requesting 
 export. `DOCUMENT_LOAD_ERROR` leaves the attachment unchanged. Only the hidden frame
 sets `usePackageTheme` so a download can keep the packaged style without installing
 it in the editor. A raw ELPX download still uses the original attachment.
+
+The host waits up to 60 seconds for the editor to export the project.
+A timeout releases the controls and invalidates that request ID before
+any upload starts. Once a write has started, that deadline no longer
+applies. A missing or ambiguous response leaves the editor open. Check
+the Media Library before retrying, especially when creating a file.
 
 At runtime the plugin requires both `dist/static/index.html` and `dist/static/app/preview.html`
 for editing and editor-based exports. A legacy or missing bundle leaves published packages

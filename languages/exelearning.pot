@@ -328,7 +328,6 @@ msgstr ""
 
 #: admin/views/editor-bootstrap.php
 #: includes/class-exelearning-editor.php
-#: includes/class-exelearning-editor.php
 msgid "Saving..."
 msgstr ""
 
@@ -337,7 +336,6 @@ msgid "Saved to WordPress successfully"
 msgstr ""
 
 #: admin/views/editor-bootstrap.php
-#: includes/class-exelearning-editor.php
 #: includes/class-exelearning-editor.php
 #: includes/class-exelearning-editor.php
 msgid "Save to WordPress"
@@ -491,7 +489,6 @@ msgid "You do not have permission to edit this file."
 msgstr ""
 
 #: includes/class-exelearning-editor.php
-#: includes/class-exelearning-editor.php
 #: includes/integrations/class-media-library.php
 #: includes/integrations/class-media-library.php
 #: assets/js/elp-upload.js
@@ -501,27 +498,30 @@ msgstr ""
 
 #: includes/class-exelearning-editor.php
 #: includes/class-exelearning-editor.php
-#: includes/class-exelearning-editor.php
 msgid "Close"
 msgstr ""
 
-#: includes/class-exelearning-editor.php
 #: includes/class-exelearning-editor.php
 msgid "Please wait while the file is being saved."
 msgstr ""
 
 #: includes/class-exelearning-editor.php
-#: includes/class-exelearning-editor.php
 msgid "Could not open the project. Saving is disabled."
 msgstr ""
 
-#: includes/class-exelearning-editor.php
 #: includes/class-exelearning-editor.php
 #: includes/class-exelearning-rest-api.php
 msgid "Failed to save the file."
 msgstr ""
 
 #: includes/class-exelearning-editor.php
+msgid "The editor did not respond. Nothing was sent. Try saving again."
+msgstr ""
+
+#: includes/class-exelearning-editor.php
+msgid "WordPress did not confirm the save. Check the file before trying again."
+msgstr ""
+
 #: includes/class-exelearning-editor.php
 msgid "You have unsaved changes. Are you sure you want to close?"
 msgstr ""

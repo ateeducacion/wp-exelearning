@@ -99,6 +99,7 @@ function clickEditButton() {
  * next test starts from a clean environment.
  */
 function cleanupEditor() {
+	clearTimeout( window.ExeLearningEditor?.exportTimer );
 	// jQuery keeps one native listener per event type on document, so a handler bound by
 	// the previous copy of the script would still fire during the next test.
 	$( document ).off();
@@ -661,6 +662,62 @@ describe( 'exelearning-editor: writing the file back to WordPress', () => {
 		return calls;
 	}
 
+	it( 'unlocks a timed out export and ignores its bytes during a retry', async () => {
+		const editor = await loadEditorOn( MODAL_MARKUP );
+		stubEditorWindow( editor );
+		const calls = stubRestApi( { ok: false, status: 413, json: async () => ( {} ) } );
+		editor.isOpen = true;
+		exelearningEditorVars.i18n.exportTimeout = 'No upload started';
+		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED', projectImported: true, isDirty: true } );
+		vi.useFakeTimers();
+		try {
+			editor.requestSave();
+			const late = { type: 'EXPORT_FILE', requestId: editor.exportRequestId, bytes: new ArrayBuffer( 4 ) };
+			vi.advanceTimersByTime( 60000 );
+			expect( editor.iframe.prop( 'inert' ) ).toBe( false );
+			expect( editor.isOpen && editor.hasUnsavedChanges ).toBe( true );
+			expect( editor.saveBtn.prop( 'disabled' ) ).toBe( false );
+			expect( editor.loadingModal.text() ).toContain( 'No upload started' );
+			editor.requestSave();
+			await messageFromEditor( editor, late );
+			expect( calls ).toHaveLength( 0 );
+			await messageFromEditor( editor, { ...late, requestId: editor.exportRequestId } );
+			expect( calls ).toHaveLength( 1 );
+			expect( vi.getTimerCount() ).toBe( 0 );
+		} finally {
+			vi.useRealTimers();
+		}
+	} );
+
+	it( 'does not expire or repeat a slow write and distinguishes a lost response', async () => {
+		const editor = await loadEditorOn( MODAL_MARKUP );
+		const posted = stubEditorWindow( editor );
+		editor.isOpen = true;
+		exelearningEditorVars.i18n.saveUnknown = 'Check the file first';
+		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED', projectImported: true } );
+		let fail;
+		window.fetch = vi.fn( () => new Promise( ( resolve, reject ) => { fail = reject; } ) );
+		vi.useFakeTimers();
+		try {
+			editor.requestSave();
+			const write = messageFromEditor( editor, {
+				type: 'EXPORT_FILE', requestId: editor.exportRequestId, bytes: new ArrayBuffer( 4 ),
+			} );
+			vi.advanceTimersByTime( 120000 );
+			editor.requestSave();
+			expect( editor.isSaving ).toBe( true );
+			expect( messagesOfType( posted, 'REQUEST_EXPORT' ) ).toHaveLength( 1 );
+			fail( new TypeError( 'Network error' ) );
+			await write;
+			expect( window.fetch ).toHaveBeenCalledTimes( 1 );
+			expect( editor.isSaving ).toBe( false );
+			expect( editor.isOpen && editor.hasUnsavedChanges ).toBe( true );
+			expect( editor.loadingModal.text() ).toContain( 'Check the file first' );
+		} finally {
+			vi.useRealTimers();
+		}
+	} );
+
 	it( 'uploads a matching export only once and keeps unsaved changes on a failed upload', async () => {
 		const editor = await loadEditorOn( MODAL_MARKUP );
 		const posted = stubEditorWindow( editor );
@@ -755,7 +812,7 @@ describe( 'exelearning-editor: writing the file back to WordPress', () => {
 	} );
 
 	it( 'reports the status when the error response is not JSON', async () => {
-		// A 413 or 502 from the web server is an HTML page: the parser's own
+		// A 413 from the web server is an HTML page: the parser's own
 		// "Unexpected token <" says nothing to the person saving.
 		const editor = await loadEditorOn( MODAL_MARKUP );
 		stubEditorWindow( editor );
@@ -772,6 +829,23 @@ describe( 'exelearning-editor: writing the file back to WordPress', () => {
 		expect(
 			document.querySelector( '.exelearning-loading-modal__error-text' ).textContent
 		).toBe( 'Save failed (413)' );
+	} );
+
+	it.each( [ {}, { success: 'yes' } ] )( 'keeps the editor open for an ambiguous 200 response %o', async result => {
+		const editor = await loadEditorOn( MODAL_MARKUP );
+		stubEditorWindow( editor );
+		editor.isOpen = true;
+		editor.currentAttachmentId = 42;
+		exelearningEditorVars.i18n.saveUnknown = 'Check the file first';
+		const calls = stubRestApi( { ok: true, status: 200, json: async () => result } );
+
+		await editor.handleExportFile( { bytes: new Uint8Array( [ 1 ] ) } );
+
+		expect( calls ).toHaveLength( 1 );
+		expect( editor.isOpen ).toBe( true );
+		expect( editor.hasUnsavedChanges ).toBe( true );
+		expect( document.querySelector( '.exelearning-loading-modal__error-text' ).textContent )
+			.toBe( 'Check the file first' );
 	} );
 
 	it( 'treats a 200 that did not save as a failure', async () => {

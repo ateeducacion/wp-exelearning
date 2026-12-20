@@ -489,6 +489,14 @@ msgid "Failed to save the file."
 msgstr "Erro ao guardar o ficheiro."
 
 #: includes/class-exelearning-editor.php
+msgid "The editor did not respond. Nothing was sent. Try saving again."
+msgstr "O editor não respondeu. Não foi enviado nada. Tente guardar novamente."
+
+#: includes/class-exelearning-editor.php
+msgid "WordPress did not confirm the save. Check the file before trying again."
+msgstr "O WordPress não confirmou que o ficheiro foi guardado. Verifique o ficheiro antes de tentar novamente."
+
+#: includes/class-exelearning-editor.php
 msgid "You have unsaved changes. Are you sure you want to close?"
 msgstr "Tem alterações não guardadas. Tem a certeza de que pretende fechar?"
 

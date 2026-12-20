@@ -489,6 +489,14 @@ msgid "Failed to save the file."
 msgstr "Malsukcesis konservi la dosieron."
 
 #: includes/class-exelearning-editor.php
+msgid "The editor did not respond. Nothing was sent. Try saving again."
+msgstr "La redaktilo ne respondis. Nenio estis sendita. Provu konservi denove."
+
+#: includes/class-exelearning-editor.php
+msgid "WordPress did not confirm the save. Check the file before trying again."
+msgstr "WordPress ne konfirmis la konservon. Kontrolu la dosieron antaŭ ol reprovi."
+
+#: includes/class-exelearning-editor.php
 msgid "You have unsaved changes. Are you sure you want to close?"
 msgstr "Vi havas nekonservitajn ŝanĝojn. Ĉu vi certas, ke vi volas fermi?"
 

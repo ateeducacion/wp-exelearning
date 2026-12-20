@@ -489,6 +489,14 @@ msgid "Failed to save the file."
 msgstr "Error en desar el fitxer."
 
 #: includes/class-exelearning-editor.php
+msgid "The editor did not respond. Nothing was sent. Try saving again."
+msgstr "L’editor no ha respost. No s’ha enviat res. Torneu a provar de desar el fitxer."
+
+#: includes/class-exelearning-editor.php
+msgid "WordPress did not confirm the save. Check the file before trying again."
+msgstr "El WordPress no ha confirmat que s’hagi desat el fitxer. Comproveu-lo abans de tornar-ho a provar."
+
+#: includes/class-exelearning-editor.php
 msgid "You have unsaved changes. Are you sure you want to close?"
 msgstr "Teniu canvis sense desar. Esteu segurs que voleu tancar?"
 
