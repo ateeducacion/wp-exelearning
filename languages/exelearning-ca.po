@@ -480,6 +480,10 @@ msgid "Please wait while the file is being saved."
 msgstr "Si us plau, espereu mentre es desa l'arxiu."
 
 #: includes/class-exelearning-editor.php
+msgid "Could not open the project. Saving is disabled."
+msgstr "No s’ha pogut obrir el projecte. S’ha desactivat el desament."
+
+#: includes/class-exelearning-editor.php
 #: includes/class-exelearning-rest-api.php
 msgid "Failed to save the file."
 msgstr "Error en desar el fitxer."

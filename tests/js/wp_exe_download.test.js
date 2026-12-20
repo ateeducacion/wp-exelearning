@@ -8,7 +8,7 @@
 //     instead of a top-level navigation that bypasses it. If fetch is missing or fails,
 //     a direct link is the fallback -- failing silently here means no file at all.
 //   - Every other format is exported client-side inside a hidden editor iframe.
-//     Whether the real editor answers WP_REQUEST_EXPORT is a question for the Playwright
+//     Whether the real editor answers REQUEST_EXPORT is a question for the Playwright
 //     suite, and it stays there -- no stub can answer it. What is unit-tested here is
 //     this side of the boundary: the bootstrap URL, the readiness handshake, matching an
 //     answer to the request that asked for it, and the timeouts. Those are ordinary
@@ -362,7 +362,7 @@ function fromEditor( frame, data ) {
 
 /** Report the editor inside the frame as loaded and ready to export. */
 function reportReady( frame ) {
-	fromEditor( frame, { type: 'EXELEARNING_READY' } );
+	fromEditor( frame, { type: 'DOCUMENT_LOADED', projectImported: true } );
 }
 
 /** The requestId of the export the script last asked this iframe for. */
@@ -374,7 +374,7 @@ function lastRequestId( frame ) {
 /** Answer the frame's outstanding export request with some bytes. */
 function answerExport( frame, extra ) {
 	fromEditor( frame, {
-		type: 'WP_EXPORT_FILE',
+		type: 'EXPORT_FILE',
 		requestId: lastRequestId( frame ),
 		bytes: new Uint8Array( [ 1 ] ),
 		...extra,
@@ -462,7 +462,7 @@ describe( 'wp-exe-download: exporting through the editor iframe', () => {
 		const { pending, frame, container } = await startExport();
 
 		expect( frame.posted ).toHaveLength( 1 );
-		expect( frame.posted[ 0 ].type ).toBe( 'WP_REQUEST_EXPORT' );
+		expect( frame.posted[ 0 ].type ).toBe( 'REQUEST_EXPORT' );
 		expect( frame.posted[ 0 ].data ).toEqual( { format: 'scorm12' } );
 
 		answerExport( frame, {
@@ -479,10 +479,10 @@ describe( 'wp-exe-download: exporting through the editor iframe', () => {
 		expect( container.hasAttribute( 'data-busy' ) ).toBe( false );
 	} );
 
-	it( 'labels an EPUB export as an EPUB when the editor did not say', async () => {
+	it.each( [ undefined, 'application/octet-stream' ] )( 'labels an EPUB export with a generic MIME type (%s)', async mimeType => {
 		const { pending, frame } = await startExport( { format: 'epub3', suffix: '.epub' } );
 
-		answerExport( frame );
+		answerExport( frame, { mimeType } );
 		await pending;
 
 		expect( objectUrls[ 0 ].blob.type ).toBe( 'application/epub+zip' );
@@ -596,7 +596,7 @@ describe( 'wp-exe-download: answers the export must not accept', () => {
 		const requestId = lastRequestId( frame );
 		window.dispatchEvent( new window.MessageEvent( 'message', {
 			origin: 'https://other.test', source: frame.contentWindow,
-			data: { type: 'WP_REQUEST_EXPORT_ERROR', requestId },
+			data: { type: 'REQUEST_EXPORT_ERROR', requestId },
 		} ) );
 		fromEditor( frame, { type: 'PROGRESS', requestId } );
 		answerExport( frame );
@@ -634,7 +634,7 @@ describe( 'wp-exe-download: answers the export must not accept', () => {
 		window.dispatchEvent(
 			new window.MessageEvent( 'message', {
 				data: {
-					type: 'WP_EXPORT_FILE',
+					type: 'EXPORT_FILE',
 					requestId: lastRequestId( frame ),
 					bytes: new Uint8Array( [ 6, 6, 6 ] ),
 				},
@@ -655,7 +655,7 @@ describe( 'wp-exe-download: answers the export must not accept', () => {
 		const { pending, frame } = await pendingExport();
 
 		fromEditor( frame, {
-			type: 'WP_EXPORT_FILE',
+			type: 'EXPORT_FILE',
 			requestId: 'exe-9999',
 			bytes: new Uint8Array( [ 9 ] ),
 		} );
@@ -670,7 +670,7 @@ describe( 'wp-exe-download: answers the export must not accept', () => {
 	it( 'ignores an answer with no requestId at all', async () => {
 		const { pending, frame } = await pendingExport();
 
-		fromEditor( frame, { type: 'WP_EXPORT_FILE', bytes: new Uint8Array( [ 9 ] ) } );
+		fromEditor( frame, { type: 'EXPORT_FILE', bytes: new Uint8Array( [ 9 ] ) } );
 		await settle();
 
 		expect( downloads ).toEqual( [] );
@@ -683,7 +683,7 @@ describe( 'wp-exe-download: answers the export must not accept', () => {
 		const { pending, frame, container } = await pendingExport();
 
 		fromEditor( frame, {
-			type: 'WP_REQUEST_EXPORT_ERROR',
+			type: 'REQUEST_EXPORT_ERROR',
 			requestId: lastRequestId( frame ),
 			error: 'Exporter crashed',
 		} );
@@ -699,7 +699,7 @@ describe( 'wp-exe-download: answers the export must not accept', () => {
 		const { pending, frame } = await pendingExport();
 
 		fromEditor( frame, {
-			type: 'WP_EXPORT_FILE',
+			type: 'EXPORT_FILE',
 			requestId: lastRequestId( frame ),
 			error: 'Out of memory',
 		} );
@@ -768,17 +768,34 @@ describe( 'wp-exe-download: exports that never finish', () => {
 		}
 	}
 
-	it( 'accepts DOCUMENT_LOADED alone and retires the initialization error handler', async () => {
+	it( 'waits for the import before exporting and retires the initialization error handler', async () => {
 		const pending = window.wpExeDownload.downloadFormat( {
 			format: 'html5', attachmentId: ++nextAttachmentId,
 		} );
 		const frame = currentFrame();
-		fromEditor( frame, { type: 'DOCUMENT_LOADED' } );
+		fromEditor( frame, { type: 'EXELEARNING_READY' } );
+		await settleFake();
+		expect( frame.posted ).toHaveLength( 0 );
+		reportReady( frame );
 		await settleFake();
 		expect( frame.posted ).toHaveLength( 1 );
 		expect( frame.errorHandlers ).toHaveLength( 0 );
 		answerExport( frame );
 		await pending;
+	} );
+
+	it.each( [
+		{ type: 'DOCUMENT_LOAD_ERROR' },
+		{ type: 'DOCUMENT_LOADED', projectImported: false },
+		{ type: 'DOCUMENT_LOADED' },
+	] )( 'discards the hidden editor after a failed import ($type)', async data => {
+		const pending = window.wpExeDownload.downloadFormat( { format: 'html5', attachmentId: ++nextAttachmentId } );
+		const frame = currentFrame();
+		const rejected = expect( pending ).rejects.toThrow( 'Project import failed' );
+		fromEditor( frame, data );
+		await rejected;
+		expect( frame.posted ).toHaveLength( 0 );
+		expect( objectUrls ).toHaveLength( 0 );
 	} );
 
 	it( 'gives up on an editor that never reports itself ready', async () => {
@@ -795,7 +812,7 @@ describe( 'wp-exe-download: exports that never finish', () => {
 		// The handler goes on before the clock moves: the rejection lands during
 		// advanceTimersByTimeAsync, and an unhandled one fails the run.
 		const rejected = expect( pending ).rejects.toThrow( 'export iframe timeout' );
-		await vi.advanceTimersByTimeAsync( 45000 );
+		await vi.advanceTimersByTimeAsync( 120000 );
 		await rejected;
 
 		expect( container.hasAttribute( 'data-busy' ) ).toBe( false );

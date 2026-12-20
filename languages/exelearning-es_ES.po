@@ -480,6 +480,10 @@ msgid "Please wait while the file is being saved."
 msgstr "Por favor, espere mientras se guarda el archivo."
 
 #: includes/class-exelearning-editor.php
+msgid "Could not open the project. Saving is disabled."
+msgstr "No se pudo abrir el proyecto. El guardado está desactivado."
+
+#: includes/class-exelearning-editor.php
 #: includes/class-exelearning-rest-api.php
 msgid "Failed to save the file."
 msgstr "Error al guardar el archivo."

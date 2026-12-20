@@ -198,6 +198,7 @@ class ExeLearning_Export_Bootstrap {
                 window.__EXE_EMBEDDING_CONFIG__ = {
                     basePath: %2$s,
                     initialProjectUrl: %3$s,
+                    usePackageTheme: true,
                     parentOrigin: window.location.origin,
                     trustedOrigins: [window.location.origin],
                     hideUI: { fileMenu: true, saveButton: true, userMenu: true },

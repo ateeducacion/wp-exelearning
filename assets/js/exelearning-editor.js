@@ -22,6 +22,7 @@
 		currentAttachmentId: null,
 		isOpen: false,
 		isSaving: false,
+		documentReady: false,
 		hasUnsavedChanges: false,
 		editorOrigin: '*',
 		requestCounter: 0,
@@ -197,6 +198,7 @@
 			}
 
 			this.currentAttachmentId = attachmentId;
+			this.documentReady = false;
 			this.exportRequestId = null;
 			this.editorOrigin = '*';
 
@@ -215,34 +217,9 @@
 					( exelearningEditorVars.i18n?.saveToWordPress || 'Save to WordPress' )
 				);
 
-				const self = this;
-				( async function() {
-					let importUrl = '';
-					try {
-						const metaResponse = await fetch(
-							`${ exelearningEditorVars.restUrl }/elp-data/${ attachmentId }`,
-							{
-								headers: { 'X-WP-Nonce': exelearningEditorVars.nonce },
-								credentials: 'same-origin',
-							}
-						);
-						if ( metaResponse.ok ) {
-							const meta = await metaResponse.json();
-							if ( meta?.url ) {
-								importUrl = meta.url;
-							}
-						}
-					} catch ( metaError ) {
-						console.warn( 'ExeLearningEditor: Could not resolve import URL', metaError );
-					}
-
-					const freshUrl = importUrl
-						? `${ baseEditorUrl }&import=${ encodeURIComponent( importUrl ) }`
-						: baseEditorUrl;
-
-					self.iframe.attr( 'src', freshUrl );
-					self.editorOrigin = self.getEditorOrigin();
-				} )();
+				// The authenticated bootstrap supplies the attachment as initialProjectUrl.
+				this.iframe.attr( 'src', baseEditorUrl );
+				this.editorOrigin = this.getEditorOrigin();
 			} else {
 				window.open( baseEditorUrl, '_blank', 'width=900,height=700' );
 			}
@@ -289,6 +266,7 @@
 			var wasShowingLoader = this.isSaving || ( skipConfirm === true );
 			this.modal.hide();
 			this.isOpen = false;
+			this.documentReady = false;
 			this.hasUnsavedChanges = false;
 			$( 'body' ).removeClass( 'exelearning-editor-open' );
 			this.currentAttachmentId = null;
@@ -313,14 +291,15 @@
 		},
 
 		requestSave: function() {
-			if ( this.isSaving || ! this.iframe.length ) {
+			if ( ! this.documentReady || this.isSaving || ! this.iframe.length ) {
 				return;
 			}
 
 			this.setSavingState( true );
 			this.exportRequestId = this.nextRequestId( 'export' );
 			this.postToEditor( {
-				type: 'WP_REQUEST_SAVE',
+				type: 'REQUEST_EXPORT',
+				data: { format: 'elpx' },
 				requestId: this.exportRequestId,
 			} );
 		},
@@ -348,6 +327,8 @@
 
 			switch ( data.type ) {
 				case 'EXELEARNING_READY':
+					this.documentReady = false;
+					this.saveBtn.prop( 'disabled', true );
 					this.postToEditor( {
 						type: 'CONFIGURE',
 						requestId: this.nextRequestId( 'configure' ),
@@ -361,34 +342,49 @@
 					} );
 					break;
 
+				case 'DOCUMENT_LOAD_ERROR':
 				case 'DOCUMENT_LOADED':
-					if ( ! this.isSaving ) {
-						this.saveBtn.prop( 'disabled', false );
-					}
-					this.hasUnsavedChanges = false;
-					break;
-
-				case 'DOCUMENT_CHANGED':
-					this.hasUnsavedChanges = true;
-					break;
-
-				case 'WP_SAVE_FILE':
-					if ( data.requestId === this.exportRequestId ) {
-						await this.handleExportFile( data );
+					this.documentReady = data.type === 'DOCUMENT_LOADED' && data.projectImported === true;
+					this.saveBtn.prop( 'disabled', ! this.documentReady || this.isSaving );
+					if ( this.documentReady ) {
+						this.hasUnsavedChanges = !! data.isDirty;
+					} else {
+						this.showLoadingError( exelearningEditorVars.i18n?.loadFailed ||
+							'Could not open the project. Saving is disabled.' );
 					}
 					break;
 
-				case 'WP_REQUEST_SAVE_ERROR':
-					if ( data.requestId === this.exportRequestId ) {
-						console.error( 'ExeLearningEditor: Save request error', data.error );
+				case 'EXELEARNING_EVENT':
+					if ( data.event === 'PROJECT_DIRTY' ) {
+						this.hasUnsavedChanges = true;
+					}
+					break;
+
+				case 'request-save':
+					if ( data.source === 'wp-exe-editor' ) {
+						this.requestSave();
+					}
+					break;
+
+				case 'EXPORT_FILE':
+				case 'REQUEST_EXPORT_ERROR':
+					if ( ! this.exportRequestId || data.requestId !== this.exportRequestId ) {
+						return;
+					}
+					this.exportRequestId = null;
+					if ( data.type === 'REQUEST_EXPORT_ERROR' || data.error ||
+						! ( data.bytes instanceof ArrayBuffer || ArrayBuffer.isView( data.bytes ) ) || ! data.bytes.byteLength ) {
 						this.setSavingState( false );
 						this.showLoadingError( data.error || this.saveFailedText() );
+						return;
 					}
+					await this.handleExportFile( data );
 					break;
 			}
 		},
 
 		handleExportFile: async function( payload ) {
+			const frame = this.iframe[0];
 			const format = 'elpx';
 			const filename = payload.filename || 'project.elpx';
 			const mimeType = payload.mimeType || 'application/zip';
@@ -411,6 +407,9 @@
 
 				// An error page from the web server (413, 502) is not JSON.
 				const result = await response.json().catch( () => null );
+				if ( frame !== this.iframe[0] ) {
+					return;
+				}
 				if ( ! response.ok || ! result?.success ) {
 					throw new Error( result?.message || `${ this.saveFailedText() } (${ response.status })` );
 				}
@@ -419,13 +418,12 @@
 					attachmentId: result.attachment_id || result.attachmentId || this.currentAttachmentId,
 					previewUrl: result.preview_url || result.previewUrl || null,
 				} );
-				this.postToEditor( {
-					type: 'WP_SAVE_CONFIRMED',
-					requestId: this.nextRequestId( 'wp-save-confirmed' ),
-				} );
 				this.hasUnsavedChanges = false;
 				this.close( true );
 			} catch ( error ) {
+				if ( frame !== this.iframe[0] ) {
+					return;
+				}
 				console.error( 'ExeLearningEditor: Save failed', error );
 				this.setSavingState( false );
 				this.showLoadingError( error.message || this.saveFailedText() );

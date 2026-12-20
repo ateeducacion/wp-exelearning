@@ -480,6 +480,10 @@ msgid "Please wait while the file is being saved."
 msgstr "Bonvolu atendi dum la dosiero estas konservata."
 
 #: includes/class-exelearning-editor.php
+msgid "Could not open the project. Saving is disabled."
+msgstr "Ne eblis malfermi la projekton. Konservado estas malŝaltita."
+
+#: includes/class-exelearning-editor.php
 #: includes/class-exelearning-rest-api.php
 msgid "Failed to save the file."
 msgstr "Malsukcesis konservi la dosieron."

@@ -86,12 +86,18 @@ The editor and WordPress retain those credentials outside the package.
 
 The first editor revision with local opaque preview was
 [e71f09c37](https://github.com/ateeducacion/exelearning/commit/e71f09c37d44b4652c11e39424a84b22b7606af0).
-For this branch use complete eXeLearning [a48be0ebd](https://github.com/ateeducacion/exelearning/commit/a48be0ebd58f1fecb8413ae74231e9db0df40d3e)
+For this branch use complete eXeLearning [ece9fd3d4](https://github.com/ateeducacion/exelearning/commit/ece9fd3d4eb606e1705ad79b9c789fde6494951c)
 or a release containing those changes and the identical player. The player revision alone
 does not identify the editor. The existing `v4.0.6` pin predates isolation.
 It used a service worker or blob URL and allowed same-origin access. No numbered compatible
 release is pinned yet. Before rollout, publish the matching editor first and update
 `.editor-version` and the Playground blueprint together.
+
+The editor bootstrap resolves the attachment URL once. The modal and hidden export
+frame wait for `DOCUMENT_LOADED` with `projectImported: true` before requesting an
+export. `DOCUMENT_LOAD_ERROR` leaves the attachment unchanged. Only the hidden frame
+sets `usePackageTheme` so a download can keep the packaged style without installing
+it in the editor. A raw ELPX download still uses the original attachment.
 
 At runtime the plugin requires both `dist/static/index.html` and `dist/static/app/preview.html`
 for editing and editor-based exports. A legacy or missing bundle leaves published packages

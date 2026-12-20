@@ -88,19 +88,23 @@
 				return;
 			}
 			var data = event.data || {};
-			if ( data.type === 'EXELEARNING_READY' || data.type === 'DOCUMENT_LOADED' ) {
+			if ( data.type === 'DOCUMENT_LOAD_ERROR' || ( data.type === 'DOCUMENT_LOADED' && data.projectImported !== true ) ) {
+				dispose( new Error( 'Project import failed' ) );
+				return;
+			}
+			if ( data.type === 'DOCUMENT_LOADED' ) {
 				clearTimeout( timeout );
 				frame.removeEventListener( 'error', failed );
 				resolveReady();
 				return;
 			}
 			var pending = requests.get( data.requestId );
-			if ( ! pending || ( data.type !== 'WP_EXPORT_FILE' && data.type !== 'WP_REQUEST_EXPORT_ERROR' ) ) {
+			if ( ! pending || ( data.type !== 'EXPORT_FILE' && data.type !== 'REQUEST_EXPORT_ERROR' ) ) {
 				return;
 			}
 			requests.delete( data.requestId );
 			clearTimeout( pending.timer );
-			if ( data.type === 'WP_REQUEST_EXPORT_ERROR' || data.error ) {
+			if ( data.type === 'REQUEST_EXPORT_ERROR' || data.error ) {
 				pending.reject( new Error( data.error || 'Export failed' ) );
 			} else if ( ( data.bytes instanceof ArrayBuffer || ArrayBuffer.isView( data.bytes ) ) && data.bytes.byteLength ) {
 				pending.resolve( data );
@@ -122,7 +126,7 @@
 				requests.set( requestId, { resolve: resolve, reject: reject, timer: timer } );
 				try {
 					frame.contentWindow.postMessage(
-						{ type: 'WP_REQUEST_EXPORT', requestId: requestId, data: { format: format } },
+						{ type: 'REQUEST_EXPORT', requestId: requestId, data: { format: format } },
 						origin
 					);
 				} catch ( error ) {
@@ -135,7 +139,7 @@
 
 		var timeout = setTimeout( function() {
 			dispose( new Error( 'export iframe timeout' ) );
-		}, 45000 );
+		}, 120000 );
 		frame.setAttribute( 'aria-hidden', 'true' );
 		frame.setAttribute( 'tabindex', '-1' );
 		frame.setAttribute( 'title', 'eXeLearning export worker' );
@@ -284,7 +288,10 @@
 				return state.request( format );
 			} )
 			.then( function( result ) {
-				var mime = result.mimeType || ( format === 'epub3' ? 'application/epub+zip' : 'application/zip' );
+				var mime = result.mimeType;
+				if ( ! mime || mime === 'application/octet-stream' ) {
+					mime = format === 'epub3' ? 'application/epub+zip' : 'application/zip';
+				}
 				var blob = new Blob( [ result.bytes ], { type: mime } );
 				triggerDownload( blob, slug + suffix );
 			} )

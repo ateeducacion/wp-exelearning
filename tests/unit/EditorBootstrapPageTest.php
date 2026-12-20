@@ -345,6 +345,7 @@ class EditorBootstrapPageTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'https://example.org/theme.', $html );
 		// The config is printed inline before the bridge that reads it, and the
 		// editor's bridge was never deferred.
+		$this->assertStringNotContainsString( 'usePackageTheme: true', $html );
 		$this->assertStringContainsString( 'exelearning-editor-bridge-js-before', $html );
 		$this->assertLessThan( strpos( $html, 'wp-exe-bridge.js' ), strpos( $html, 'window.__WP_EXE_CONFIG__' ) );
 		$this->assertDoesNotMatchRegularExpression( '#<script(?=[^>]*\sdefer)[^>]*wp-exe-bridge\.js#', $html );

@@ -209,6 +209,41 @@ test('direct package pages keep the sandbox and the media proxy supports seeking
 
 // A source checkout has no editor. The paired build test requires "make check-editor-viewer".
 const paired = existsSync(resolve(__dirname, '../../dist/static/app/preview.html'));
+if (paired) {
+	test('blocks saving when the editor cannot import an existing attachment', async ({ page }) => {
+		test.setTimeout(60000);
+		await login(page);
+		await page.goto('/wp-admin/post.php?post=' + studio.id + '&action=edit');
+		let imports = 0;
+		await page.route(/\/uploads\/.*\.elpx(?:\?|$)/, route => {
+			imports++;
+			return route.fulfill({ status: 404, body: '' });
+		});
+		await page.locator('.exelearning-edit-page-button[data-attachment-id]').first().click();
+		await expect(page.locator('.exelearning-loading-modal__error-text')).toHaveText(
+			await page.evaluate(() => window.exelearningEditorVars.i18n.loadFailed), { timeout: 30000 }
+		);
+		expect(imports).toBeGreaterThan(0);
+		await expect(page.locator('#exelearning-editor-save')).toBeDisabled();
+	});
+
+	test('keeps the packaged theme in a background HTML export', async ({ page }) => {
+		test.setTimeout(90000);
+		await login(page);
+		await page.goto('/wp-admin/post.php?post=' + studio.pages.block + '&action=edit');
+		await page.waitForFunction(() => window.wpExeDownload);
+		const [download] = await Promise.all([
+			page.waitForEvent('download', { timeout: 60000 }),
+			page.evaluate(attachmentId => window.wpExeDownload.downloadFormat({
+				attachmentId, format: 'html5', slug: 'signal', suffix: '.zip',
+			}), studio.id),
+		]);
+		const file = await download.path();
+		expect(execFileSync('unzip', ['-p', file, 'index.html'], { encoding: 'utf8' })).toContain('Signal Studio');
+		expect(execFileSync('unzip', ['-p', file, 'theme/style.js'], { encoding: 'utf8' })).toContain('Theme script active');
+	});
+}
+
 test(paired ? 'previews unsaved edits locally' : 'refuses a missing or legacy editor', async ({ page, context }) => {
 	test.setTimeout(90000);
 	await login(page);
@@ -236,11 +271,13 @@ test(paired ? 'previews unsaved edits locally' : 'refuses a missing or legacy ed
 	await edit.click();
 	const editor = page.frameLocator('#exelearning-editor-iframe');
 	await expect(editor.locator('body')).toContainText('Signal Studio', { timeout: 30000 });
-	// Signal Studio asks to install its theme before the document becomes ready.
+	// The interactive editor asks before installing Signal Studio's packaged theme.
 	const prompt = editor.locator('#modalConfirm');
 	const title = await editor.locator('html').evaluate(() => window._('Import style'));
 	await expect(prompt.locator('.modal-title')).toHaveText(title, { timeout: 15000 });
 	await prompt.locator('.confirm').click();
+	await expect(page.locator('#exelearning-editor-save')).toBeEnabled({ timeout: 15000 });
+	expect(await editor.locator('html').evaluate(() => window.eXeLearning.app.project.embeddedProjectLoaded)).toBe(true);
 	const addText = text => editor.locator('html').evaluate(async (_, text) => {
 		await window.eXeLearning.documentReady;
 		const bridge = window.eXeLearning.app.project._yjsBridge;
@@ -267,4 +304,11 @@ test(paired ? 'previews unsaved edits locally' : 'refuses a missing or legacy ed
 	await tab.close();
 	await editor.locator('#previewsidenavclose').click();
 	expect(unexpected).toEqual([]);
+
+	const [saved] = await Promise.all([
+		page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/save/' + studio.id)),
+		page.locator('#exelearning-editor-save').click(),
+	]);
+	expect(saved.ok()).toBe(true);
+	await expect(page.locator('#exelearning-editor-modal')).toBeHidden();
 });

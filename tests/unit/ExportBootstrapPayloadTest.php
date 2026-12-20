@@ -73,6 +73,7 @@ class ExportBootstrapPayloadTest extends WP_UnitTestCase {
 	public function test_the_export_configuration_is_injected_as_json() {
 		$html = $this->inject( '<html><head><title>x</title></head><body></body></html>', 4242, 'https://example.org/f.elpx' );
 
+		$this->assertStringContainsString( 'usePackageTheme: true', $html );
 		$this->assertMatchesRegularExpression( '/window\.__WP_EXE_CONFIG__ = (\{.*?\});/s', $html );
 		preg_match( '/window\.__WP_EXE_CONFIG__ = (\{.*?\});/s', $html, $matches );
 		$config = json_decode( $matches[1], true );
