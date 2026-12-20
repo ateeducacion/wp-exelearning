@@ -3,6 +3,7 @@
  * The media provider is stubbed so CI never needs YouTube playback or a provider account.
  */
 const { test, expect } = require('@playwright/test');
+const login = require('./login');
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { existsSync, readFileSync, writeFileSync } = require('node:fs');
@@ -36,16 +37,6 @@ test.afterAll(() => {
 		wp('post', 'delete', ...Object.values(studio.pages).map(String), String(studio.id), '--force');
 	}
 });
-
-async function login(page) {
-	await page.goto('/wp-login.php');
-	// WordPress moves focus to the login field after the page loads.
-	await expect(page.locator('#user_login')).toBeFocused();
-	await page.fill('#user_login', 'admin');
-	await page.fill('#user_pass', 'password');
-	await page.press('#user_pass', 'Enter');
-	await page.waitForURL('**/wp-admin/**');
-}
 
 async function checkPackage(frame) {
 	await expect(frame.locator('#text-status')).toHaveText('Text script active');
@@ -305,9 +296,32 @@ test(paired ? 'previews unsaved edits locally' : 'refuses a missing or legacy ed
 	await editor.locator('#previewsidenavclose').click();
 	expect(unexpected).toEqual([]);
 
+	// A save shortcut can leave the caret behind an overlay that closes on success.
+	const save = page.locator('#exelearning-editor-save');
+	const overlay = page.locator('#exelearning-loading-modal');
+	const pending = page.waitForRequest(request => request.url().includes('/save/' + studio.id));
+	let release;
+	const held = new Promise(resolve => { release = resolve; });
+	await page.route('**/save/' + studio.id + '*', async route => {
+		await held;
+		await route.fulfill({ status: 503, json: { message: 'Storage unavailable' } });
+	}, { times: 1 });
+	try {
+		await editor.locator('body').press('Control+s');
+		await pending;
+		await expect(overlay).toBeFocused();
+		await expect(page.locator('#exelearning-editor-iframe')).toHaveJSProperty('inert', true);
+	} finally {
+		release();
+	}
+	await expect(overlay).toContainText('Storage unavailable');
+	await expect(overlay.locator('button')).toBeFocused();
+	await overlay.locator('button').click();
+	await expect(save).toBeEnabled();
+
 	const [saved] = await Promise.all([
 		page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/save/' + studio.id)),
-		page.locator('#exelearning-editor-save').click(),
+		save.click(),
 	]);
 	expect(saved.ok()).toBe(true);
 	await expect(page.locator('#exelearning-editor-modal')).toBeHidden();

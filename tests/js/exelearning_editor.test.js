@@ -279,11 +279,14 @@ describe( 'exelearning-editor: the saving overlay', () => {
 		const modal = document.getElementById( 'exelearning-loading-modal' );
 		expect( modal.classList.contains( 'is-visible' ) ).toBe( true );
 		expect( document.getElementById( 'exelearning-editor-save' ).disabled ).toBe( true );
+		expect( editor.iframe[ 0 ].inert ).toBe( true );
+		expect( document.activeElement ).toBe( modal );
 
 		editor.setSavingState( false );
 
 		expect( modal.classList.contains( 'is-visible' ) ).toBe( false );
 		expect( document.getElementById( 'exelearning-editor-save' ).disabled ).toBe( false );
+		expect( editor.iframe[ 0 ].inert ).toBe( false );
 	} );
 
 	it( 'shows the reason when a save fails, and can be dismissed', async () => {

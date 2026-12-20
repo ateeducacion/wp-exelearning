@@ -157,6 +157,31 @@ class ContentProxyServeTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A short read must not append an error message to the bytes already sent.
+	 */
+	public function test_interrupted_range_keeps_binary_output_intact() {
+		$this->write( 'clip.mp4', 'abcdefghij' );
+		$server   = $_SERVER;
+		$statuses = array();
+		$truncate = function ( $header, $code ) use ( &$statuses ) {
+			$statuses[] = $code;
+			if ( 206 === $code ) {
+				$this->write( 'clip.mp4', 'abc' );
+			}
+			return $header;
+		};
+		add_filter( 'status_header', $truncate, 10, 2 );
+		try {
+			$_SERVER = array( 'REQUEST_METHOD' => 'GET', 'HTTP_RANGE' => 'bytes=1-7' ) + $server;
+			$this->assertSame( 'bc', $this->serve( 'clip.mp4' ) );
+			$this->assertSame( array( 206, 500 ), $statuses );
+		} finally {
+			remove_filter( 'status_header', $truncate );
+			$_SERVER = $server;
+		}
+	}
+
+	/**
 	 * Exercise the published media path from the incoming HTTP headers to the response body.
 	 *
 	 * @dataProvider media_requests

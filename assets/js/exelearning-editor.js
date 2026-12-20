@@ -128,7 +128,7 @@
 			const waitText = exelearningEditorVars.i18n?.pleaseWait || 'Please wait while the file is being saved.';
 			const errorCloseText = exelearningEditorVars.i18n?.close || 'Close';
 			const html =
-				'<div class="exelearning-loading-modal" id="exelearning-loading-modal">' +
+				'<div class="exelearning-loading-modal" id="exelearning-loading-modal" tabindex="-1" role="status">' +
 					'<div class="exelearning-loading-modal__content">' +
 						'<div class="exelearning-loading-modal__spinner"></div>' +
 						'<h3 class="exelearning-loading-modal__title">' + savingText + '</h3>' +
@@ -151,6 +151,8 @@
 		showLoadingModal: function() {
 			this.createLoadingModal();
 			this.loadingModal.removeClass( 'is-error' ).addClass( 'is-visible' );
+			this.iframe[0].blur();
+			this.loadingModal[0].focus();
 		},
 
 		hideLoadingModal: function() {
@@ -171,10 +173,13 @@
 			// message would stay invisible with it.
 			this.loadingModal.addClass( 'is-error is-visible' );
 			this.loadingModal.find( '.exelearning-loading-modal__error-text' ).text( message );
+			this.loadingModal.find( '.exelearning-loading-modal__close' )[0].focus();
 		},
 
 		setSavingState: function( saving ) {
 			this.isSaving = saving;
+			// A save shortcut can leave keyboard focus behind the loading overlay.
+			this.iframe.prop( 'inert', saving );
 			if ( this.saveBtn.length ) {
 				this.saveBtn.prop( 'disabled', saving );
 				this.saveBtn.html(
@@ -258,6 +263,7 @@
 			var iframeEl = this.iframe[0];
 			if ( iframeEl ) {
 				var newIframe = iframeEl.cloneNode( false );
+				newIframe.inert = false;
 				newIframe.src = 'about:blank';
 				iframeEl.parentNode.replaceChild( newIframe, iframeEl );
 				this.iframe = $( newIframe );

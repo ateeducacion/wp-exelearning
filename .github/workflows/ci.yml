@@ -88,6 +88,17 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --prefer-dist
 
+      - name: Check out the reviewed Content Delivery source
+        uses: actions/checkout@v7
+        with:
+          repository: ateeducacion/exelearning-content-delivery
+          ref: bbf35dbbeb66c4834ebbae8dcf414d0d56bfbe1f
+          persist-credentials: false
+          path: vendor/content-delivery-source
+
+      - name: Verify the embedded PHP helper and license
+        run: php vendor/content-delivery-source/tools/embed.php ExeLearningWP includes/vendor/content-delivery --check
+
       - name: Install npm dependencies
         run: npm ci
 

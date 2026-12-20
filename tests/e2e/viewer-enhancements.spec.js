@@ -7,21 +7,9 @@
 const { test, expect } = require( '@playwright/test' );
 const { execSync } = require( 'child_process' );
 const path = require( 'path' );
+const loginAsAdmin = require( './login' );
 
 let fixtures;
-
-/**
- * Authenticate as the default wp-env administrator.
- *
- * @param {import('@playwright/test').Page} page Playwright page.
- */
-async function loginAsAdmin( page ) {
-    await page.goto( '/wp-login.php' );
-    await page.fill( '#user_login', 'admin' );
-    await page.fill( '#user_pass', 'password' );
-    await page.click( '#wp-submit' );
-    await page.waitForURL( '**/wp-admin/**' );
-}
 
 test.beforeAll( function() {
     execSync(

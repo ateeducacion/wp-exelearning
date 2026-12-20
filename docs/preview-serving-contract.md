@@ -67,9 +67,10 @@ Keep non-removable output filters and compression off these routes.
 
 WordPress validates [ordinary uploads](HOOKS.md#filters), resolves package paths, rewrites HTML
 and CSS, and sets response headers. For other files `AssetResponse` plans the HTTP response and
-streams the selected bytes. It ships with its license under `includes/vendor/content-delivery`.
+streams the selected bytes. If delivery fails before headers go out, the proxy returns
+a non-cacheable 500. A truncated transfer ends without an error body. The helper ships with its license under `includes/vendor/content-delivery`.
 To verify those files, check out
-[Content Delivery fe26b9c87](https://github.com/ateeducacion/exelearning-content-delivery/tree/fe26b9c877174f7b351dd2832fe88b8a2aec1687)
+[Content Delivery bbf35dbbe](https://github.com/ateeducacion/exelearning-content-delivery/tree/bbf35dbbeb66c4834ebbae8dcf414d0d56bfbe1f)
 and set `PLUGIN` to the absolute plugin directory. Omit `--check` to refresh both files.
 
 ```sh

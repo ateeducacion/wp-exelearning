@@ -46,7 +46,16 @@ class ExeLearning_Asset_Response {
 				$buffer = ob_get_status();
 			}
 		}
-		AssetResponse::stream( $path, $plan );
+		if ( ! AssetResponse::stream( $path, $plan ) ) {
+			// WordPress only sends the status if headers are still mutable. Never append text to a partial file.
+			if ( ! headers_sent() ) {
+				foreach ( array_keys( $plan['headers'] ) as $name ) {
+					header_remove( $name );
+				}
+				header( 'Cache-Control: no-store' );
+			}
+			status_header( 500 );
+		}
 	}
 
 	/**
