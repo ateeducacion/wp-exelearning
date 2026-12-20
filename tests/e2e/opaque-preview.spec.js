@@ -299,6 +299,8 @@ test(paired ? 'previews unsaved edits locally' : 'refuses a missing or legacy ed
 	// A save shortcut can leave the caret behind an overlay that closes on success.
 	const save = page.locator('#exelearning-editor-save');
 	const overlay = page.locator('#exelearning-loading-modal');
+	const downloads = [];
+	page.on('download', file => downloads.push(file.suggestedFilename()));
 	const pending = page.waitForRequest(request => request.url().includes('/save/' + studio.id));
 	let release;
 	const held = new Promise(resolve => { release = resolve; });
@@ -307,7 +309,7 @@ test(paired ? 'previews unsaved edits locally' : 'refuses a missing or legacy ed
 		await route.fulfill({ status: 503, json: { message: 'Storage unavailable' } });
 	}, { times: 1 });
 	try {
-		await editor.locator('body').press('Control+s');
+		await editor.locator('#head-bottom-preview').press('ControlOrMeta+s');
 		await pending;
 		await expect(overlay).toBeFocused();
 		await expect(page.locator('#exelearning-editor-iframe')).toHaveJSProperty('inert', true);
@@ -315,6 +317,7 @@ test(paired ? 'previews unsaved edits locally' : 'refuses a missing or legacy ed
 		release();
 	}
 	await expect(overlay).toContainText('Storage unavailable');
+	expect(downloads).toEqual([]);
 	await expect(overlay.locator('button')).toBeFocused();
 	await overlay.locator('button').click();
 	await expect(save).toBeEnabled();
