@@ -87,7 +87,7 @@ The editor and WordPress retain those credentials outside the package.
 
 The first editor revision with local opaque preview was
 [e71f09c37](https://github.com/ateeducacion/exelearning/commit/e71f09c37d44b4652c11e39424a84b22b7606af0).
-For this branch use complete eXeLearning [153c82e92](https://github.com/ateeducacion/exelearning/commit/153c82e92849002ed0c6e60c3213511f5eced329)
+For this branch use complete eXeLearning [e67cb4423](https://github.com/ateeducacion/exelearning/commit/e67cb4423ab419542679adf05cf2c18dfc93d9e2)
 or a release containing those changes and the identical player. With the Save button hidden,
 Ctrl/Cmd+S must reach WordPress without downloading a local copy. The player revision alone
 does not identify the editor. The existing `v4.0.6` pin predates isolation.
@@ -100,7 +100,7 @@ build the editor from the reviewed commit and verify the paired player.
 
 ```sh
 EXELEARNING_EDITOR_REPO_URL=https://github.com/ateeducacion/exelearning.git \
-EXELEARNING_EDITOR_REF=153c82e92849002ed0c6e60c3213511f5eced329 \
+EXELEARNING_EDITOR_REF=e67cb4423ab419542679adf05cf2c18dfc93d9e2 \
 EXELEARNING_EDITOR_REF_TYPE=branch make build-editor
 make check-editor-viewer
 ```
