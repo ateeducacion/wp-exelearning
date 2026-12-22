@@ -22,8 +22,12 @@ const EMBED = pathToFileURL(
 
 /** Load the script, which binds its delegated listener on import. */
 const observedSelectors = [];
+let downloadButton;
 beforeAll( async () => {
-	window.exeExternalMediaHost = { observe: selector => observedSelectors.push( selector ) };
+	window.exeExternalMediaHost = { observe: ( selector, download ) => {
+		observedSelectors.push( selector );
+		downloadButton = download;
+	} };
 	await import( /* @vite-ignore */ EMBED );
 } );
 
@@ -252,6 +256,23 @@ describe( 'exelearning-embed: embeds added after load', () => {
 
 		expect( frame.length ).toBe( 1 );
 	} );
+} );
+
+it.each( [ 'exelearning-preview', 'exelearning-block-frontend' ] )( 'offers the original from this %s only while available', wrapper => {
+	document.body.innerHTML = [ 1, 2 ].map( id =>
+		'<div class="' + wrapper + '"><iframe></iframe>' +
+		'<div class="exelearning-download" data-elp-url="/' + id + '.elpx"><button data-format="elpx"></button></div></div>'
+	).join( '' );
+	const frame = document.querySelectorAll( 'iframe' )[ 1 ];
+	const item = document.querySelectorAll( 'button' )[ 1 ];
+	expect( downloadButton( frame ) ).toBe( item );
+	item.parentNode.setAttribute( 'data-busy', '1' );
+	expect( downloadButton( frame ) ).toBeNull();
+	item.parentNode.removeAttribute( 'data-busy' );
+	item.classList.add( 'exelearning-download__item--disabled' );
+	expect( downloadButton( frame ) ).toBeNull();
+	item.parentNode.remove();
+	expect( downloadButton( frame ) ).toBeNull();
 } );
 
 it( 'observes only sandboxed package frames directly inside a plugin player', () => {

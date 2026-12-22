@@ -1821,4 +1821,10 @@ class ContentProxyTest extends WP_UnitTestCase {
 		$this->assertSame( array( "'self'" ), $directives['frame-src'] );
 		$this->assertSame( array( "'self'", 'https://site.example' ), $directives['frame-ancestors'] );
 	}
+	/** Embedded websites still receive the course sandbox. */
+	public function test_embedded_website_policy_keeps_the_sandbox() {
+		$policy = $this->html_csp_directives( '' );
+		$this->assertArrayNotHasKey( 'frame-ancestors', $policy );
+		$this->assertSame( explode( ' ', ExeLearning_Content_Proxy::SANDBOX ), $policy['sandbox'] );
+	}
 }

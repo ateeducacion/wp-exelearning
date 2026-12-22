@@ -9,7 +9,14 @@
 
 	// Only the package frames rendered by the plugin can request a player.
 	if ( window.exeExternalMediaHost ) {
-		window.exeExternalMediaHost.observe( '[data-exe-player] > iframe[sandbox]' );
+		window.exeExternalMediaHost.observe( '[data-exe-player] > iframe[sandbox]', function ( frame ) {
+			var embed = frame.closest( '.exelearning-preview, .exelearning-block-frontend' );
+			var toolbar = embed && embed.querySelector( '.exelearning-download[data-elp-url]' );
+			if ( ! toolbar || ! toolbar.getAttribute( 'data-elp-url' ) || toolbar.hasAttribute( 'data-busy' ) ) {
+				return null;
+			}
+			return toolbar.querySelector( '[data-format="elpx"]:not(.exelearning-download__item--disabled)' );
+		} );
 	}
 
 	/**

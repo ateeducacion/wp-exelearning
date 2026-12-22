@@ -385,7 +385,7 @@ class ExeLearning_Content_Proxy {
 		} else {
 			$html = $child . $html;
 		}
-		$this->send_headers( $mime_type, strlen( $html ), $hash );
+		$this->send_headers( $mime_type, strlen( $html ), $hash, $file_path );
 
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Untrusted package HTML is delivered under the sandbox response policy.
 		echo $html;
@@ -491,11 +491,10 @@ class ExeLearning_Content_Proxy {
 				$connect,
 				// Only the trusted viewer frames the provider after a click.
 				"frame-src 'self'",
-				'frame-ancestors ' . $frame_ancestors,
 				"form-action 'self'",
 				"base-uri 'self'",
 			)
-		);
+		) . ( '' === $frame_ancestors ? '' : '; frame-ancestors ' . $frame_ancestors );
 	}
 
 	/**
@@ -504,8 +503,9 @@ class ExeLearning_Content_Proxy {
 	 * @param string   $mime_type Content MIME type.
 	 * @param int|null $file_size Rewritten size, or null for a streamed response.
 	 * @param string   $hash      Validated extraction hash for HTML documents.
+	 * @param string   $file_path Validated HTML path inside the package.
 	 */
-	private function send_headers( $mime_type, $file_size, $hash = '' ) {
+	private function send_headers( $mime_type, $file_size, $hash = '', $file_path = '' ) {
 		// Content headers.
 		header( 'Content-Type: ' . $mime_type );
 		if ( null !== $file_size ) {
@@ -519,8 +519,11 @@ class ExeLearning_Content_Proxy {
 		$site_origin     = self::site_origin();
 		$frame_ancestors = '' !== $content_origin ? "'self' " . $site_origin : "'self'";
 
-		// Security headers.
-		if ( '' === $content_origin ) {
+		// Only HTML resources can have the opaque course itself as their parent.
+		if ( 0 === strpos( $file_path, 'content/resources/' ) ) {
+			$frame_ancestors = '';
+		}
+		if ( '' === $content_origin && '' !== $frame_ancestors ) {
 			header( 'X-Frame-Options: SAMEORIGIN' );
 		}
 		header( 'X-Content-Type-Options: nosniff' );

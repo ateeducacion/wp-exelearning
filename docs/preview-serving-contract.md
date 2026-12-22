@@ -14,11 +14,21 @@ hosts the same frame and player. A direct visit to the content URL still gets a
 The raw document has no trusted parent to play external video.
 
 Theme and author scripts run in the package. They cannot read the WordPress DOM, cookies or
-persistent storage through browser APIs. The child supplies per-document storage for old scripts.
+persistent storage through browser APIs. The child passes temporary course storage along local page links.
 Reloading can lose progress. The sandbox permits forms and downloads. It blocks package pop-ups.
 The host can open an HTTP(S) link in a new tab without an opener after checking the focused frame,
 recent user activation and the destination. These checks cannot establish author intent or block all
 network requests.
+
+Course pages keep their framing policy. HTML under `content/resources/` can
+be an embedded website. Only those documents omit `X-Frame-Options` and
+`frame-ancestors` because their course parent has an opaque origin.
+Other sites can also frame them if they have access to the URL. The
+response sandbox and file access checks still apply.
+
+The shared player offers the original file only when this viewer has an enabled
+ELPX download button. It verifies the active frame and a recent user gesture.
+The course supplies no URL. A standalone course keeps its own download function.
 
 WebKit can reject local requests from opaque documents under `connect-src 'self'`. With path-based
 REST URLs, the policy also names the current package directory on the serving origin. This lets
@@ -87,7 +97,7 @@ The editor and WordPress retain those credentials outside the package.
 
 The first editor revision with local opaque preview was
 [e71f09c37](https://github.com/ateeducacion/exelearning/commit/e71f09c37d44b4652c11e39424a84b22b7606af0).
-For this branch use complete eXeLearning [e67cb4423](https://github.com/ateeducacion/exelearning/commit/e67cb4423ab419542679adf05cf2c18dfc93d9e2)
+For this branch use complete eXeLearning [332ab3620](https://github.com/ateeducacion/exelearning/commit/332ab362000c28cbafd77d6fc48ce9ec8faafcf0)
 or a release containing those changes and the identical player. With the Save button hidden,
 Ctrl/Cmd+S must reach WordPress without downloading a local copy. The player revision alone
 does not identify the editor. The existing `v4.0.6` pin predates isolation.
@@ -100,7 +110,7 @@ build the editor from the reviewed commit and verify the paired player.
 
 ```sh
 EXELEARNING_EDITOR_REPO_URL=https://github.com/ateeducacion/exelearning.git \
-EXELEARNING_EDITOR_REF=e67cb4423ab419542679adf05cf2c18dfc93d9e2 \
+EXELEARNING_EDITOR_REF=332ab362000c28cbafd77d6fc48ce9ec8faafcf0 \
 EXELEARNING_EDITOR_REF_TYPE=branch make build-editor
 make check-editor-viewer
 ```
