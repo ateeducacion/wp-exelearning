@@ -85,13 +85,7 @@ WordPress validates [ordinary uploads](HOOKS.md#filters), resolves package paths
 and CSS, and sets response headers. For other files `AssetResponse` plans the HTTP response and
 streams the selected bytes. If delivery fails before headers go out, the proxy returns
 a non-cacheable 500. A truncated transfer ends without an error body. The helper ships with its license under `includes/vendor/content-delivery`.
-To verify those files, check out
-[Content Delivery bbf35dbbe](https://github.com/ateeducacion/exelearning-content-delivery/tree/bbf35dbbeb66c4834ebbae8dcf414d0d56bfbe1f)
-and set `PLUGIN` to the absolute plugin directory. Omit `--check` to refresh both files.
-
-```sh
-php tools/embed.php ExeLearningWP "$PLUGIN/includes/vendor/content-delivery" --check
-```
+The Omeka S and Nextcloud plugins keep the same class and test. Carry any fix to them.
 
 ## Embedded editor
 

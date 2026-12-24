@@ -58,7 +58,6 @@ Any other iframe, image or media URL an author inserts (for example Google Drive
 
 The plugin ships its PHP and WordPress integration scripts as human-readable source.
 The bundled byte-range helper and its license are in `includes/vendor/content-delivery`.
-Its upstream source is https://github.com/ateeducacion/exelearning-content-delivery.
 
 The compiled host and child scripts in `assets/js/exe_external_media` match the embedded
 editor's player. Run `bun run bundle:external-media` in the editor checkout at the commit in

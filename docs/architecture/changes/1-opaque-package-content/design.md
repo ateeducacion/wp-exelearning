@@ -37,7 +37,7 @@ editor dependencies, upgrade steps and provider behavior.
 ## Affected areas
 
 The upload service streams entries to validated paths. WordPress resolves published files and
-sets headers. The shared PHP class plans and streams byte ranges. The Media Library, block and
+sets headers. `AssetResponse` plans and streams byte ranges. The Media Library, block and
 shortcode use the same sandbox permissions. The shared player attaches to the frames selected
 by the plugin, releasing each player when its frame leaves the document.
 
