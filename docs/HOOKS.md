@@ -346,6 +346,6 @@ The plugin also exposes a few low-level configuration filters used as safety lim
 |--------|---------|---------|
 | `exelearning_max_extract_files` | `10000` | Maximum number of files allowed in an ELPX archive. |
 | `exelearning_max_extract_bytes` | `1073741824` (1 GB) | Maximum uncompressed extraction size. |
-| `exelearning_styles_max_zip_size` | `20 MB` | Maximum uploaded style ZIP size. |
+| `exelearning_styles_max_zip_size` | `20 MB` | Maximum uploaded style ZIP size. Its contents may unpack to five times that. |
 | `exelearning_content_origin` | `''` | Origin URL used when serving extracted content. |
 | `exelearning_proxy_assets` | `false` | Whether to proxy the remaining static assets (including classic JS, images and media). Documents, stylesheets, ES modules with a .mjs extension, fonts and captions always go through the WordPress content proxy with explicit `Content-Type` headers instead of being linked directly from the uploads directory. Overrides the **Content delivery** setting; useful to force the mode on for servers with an incorrect MIME configuration (e.g. JavaScript returned as `text/plain` with `nosniff`). |

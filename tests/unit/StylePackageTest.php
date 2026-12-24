@@ -63,10 +63,75 @@ class StylePackageTest extends WP_UnitTestCase {
 				'style.css'  => 'body{}',
 			)
 		);
-		$result = ExeLearning_Style_Package::validate( $zip_path, 1 ); // 1-byte cap.
+		// One byte apart, so that only the limit on the ZIP itself can refuse it.
+		$size     = filesize( $zip_path );
+		$accepted = ExeLearning_Style_Package::validate( $zip_path, $size );
+		$refused  = ExeLearning_Style_Package::validate( $zip_path, $size - 1 );
+
+		wp_delete_file( $zip_path );
+		$this->assertIsArray( $accepted );
+		$this->assertInstanceOf( 'WP_Error', $refused );
+		$this->assertSame( 'zip_too_large', $refused->get_error_code() );
+	}
+
+	/**
+	 * A small ZIP can unpack to far more than its own size, so what it unpacks
+	 * to has its own limit: five times the allowed ZIP size.
+	 */
+	public function test_validate_limits_the_unpacked_size() {
+		$max      = 2000;
+		$config   = $this->sample_config_xml( 'acme' );
+		$room     = 5 * $max - strlen( $config );
+		$fits     = $this->make_zip( array( 'config.xml' => $config, 'style.css' => str_repeat( ' ', $room ) ) );
+		$too_much = $this->make_zip( array( 'config.xml' => $config, 'style.css' => str_repeat( ' ', $room + 1 ) ) );
+
+		$accepted = ExeLearning_Style_Package::validate( $fits, $max );
+		$refused  = ExeLearning_Style_Package::validate( $too_much, $max );
+
+		wp_delete_file( $fits );
+		wp_delete_file( $too_much );
+		$this->assertIsArray( $accepted );
+		$this->assertInstanceOf( 'WP_Error', $refused );
+		$this->assertSame( 'zip_too_large', $refused->get_error_code() );
+	}
+
+	/**
+	 * A crafted entry can declare a negative size. It must not make room for the others.
+	 */
+	public function test_validate_refuses_a_negative_size() {
+		$zip_path = wp_tempnam( 'negative.zip' );
+		file_put_contents(
+			$zip_path,
+			$this->zip64(
+				array(
+					'config.xml' => array( $this->sample_config_xml( 'acme' ), null ),
+					'readme.txt' => array( 'x', -100000 ),
+					'style.css'  => array( str_repeat( ' ', 20000 ), null ),
+				)
+			)
+		);
+
+		$result = ExeLearning_Style_Package::validate( $zip_path, 2000 );
+
+		wp_delete_file( $zip_path );
 		$this->assertInstanceOf( 'WP_Error', $result );
 		$this->assertSame( 'zip_too_large', $result->get_error_code() );
-		wp_delete_file( $zip_path );
+	}
+
+	/** Parsing XML takes many times its size in memory, so a config.xml may weigh up to 1 MB. */
+	public function test_validate_limits_the_size_of_config_xml() {
+		$config   = str_pad( $this->sample_config_xml( 'acme' ), MB_IN_BYTES );
+		$fits     = $this->make_zip( array( 'config.xml' => $config ) );
+		$too_long = $this->make_zip( array( 'config.xml' => $config . ' ' ) );
+
+		$accepted = ExeLearning_Style_Package::validate( $fits, MB_IN_BYTES );
+		$refused  = ExeLearning_Style_Package::validate( $too_long, MB_IN_BYTES );
+
+		wp_delete_file( $fits );
+		wp_delete_file( $too_long );
+		$this->assertIsArray( $accepted );
+		$this->assertInstanceOf( 'WP_Error', $refused );
+		$this->assertSame( 'style_bad_xml', $refused->get_error_code() );
 	}
 
 	public function test_validate_not_a_zip() {
@@ -394,6 +459,8 @@ class StylePackageTest extends WP_UnitTestCase {
 			'upper case'   => array( 'img/Logo.PNG', true ),
 			'php'          => array( 'evil.php', false ),
 			'php upper'    => array( 'x/SHELL.PHP', false ),
+			'php inside'   => array( 'x/shell.php.css', false ),
+			'two dots'     => array( 'css/theme.min.css', true ),
 			'htaccess'     => array( 'x/.htaccess', false ),
 			'no extension' => array( 'Makefile', false ),
 			'directory'    => array( 'assets/', false ),
@@ -486,6 +553,26 @@ class StylePackageTest extends WP_UnitTestCase {
 		}
 		$zip->close();
 		return $path;
+	}
+
+	/**
+	 * Build a ZIP that declares sizes ZipArchive would never write.
+	 *
+	 * @param array<string,array{0:string,1:?int}> $files Contents and declared size by name; null declares the real one.
+	 * @return string ZIP bytes, with the sizes in ZIP64 fields.
+	 */
+	private function zip64( array $files ) {
+		$body  = '';
+		$index = '';
+		foreach ( $files as $name => list( $contents, $size ) ) {
+			$packed = gzdeflate( $contents );
+			$extra  = pack( 'vvPP', 1, 16, $size ?? strlen( $contents ), strlen( $packed ) );
+			$header = pack( 'vvvvvVVVvv', 45, 0, 8, 0, 33, crc32( $contents ), 0xFFFFFFFF, 0xFFFFFFFF, strlen( $name ), strlen( $extra ) );
+			$index .= "PK\x01\x02" . pack( 'v', 45 ) . $header . pack( 'vvvVV', 0, 0, 0, 0, strlen( $body ) ) . $name . $extra;
+			$body  .= "PK\x03\x04" . $header . $name . $extra . $packed;
+		}
+		$count = count( $files );
+		return $body . $index . "PK\x05\x06" . pack( 'vvvvVVv', 0, 0, $count, $count, strlen( $index ), strlen( $body ), 0 );
 	}
 
 	/**

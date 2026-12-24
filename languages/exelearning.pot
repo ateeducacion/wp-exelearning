@@ -596,6 +596,7 @@ msgstr ""
 
 #. translators: %s: human-readable maximum size.
 #: includes/class-style-package.php
+#: includes/class-style-package.php
 #, php-format
 msgid "Uploaded style exceeds the maximum allowed size of %s."
 msgstr ""

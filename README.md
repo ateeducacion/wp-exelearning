@@ -116,7 +116,7 @@ Administrators can upload eXeLearning style packages and control which styles th
 - The editor refuses to install styles from imported content or other unapproved sources while the admin-managed registry is active.
 - Projects that reference a disabled or deleted style fall back to the editor's default style instead of failing to open.
 
-Uploaded ZIPs are validated against path traversal, absolute paths, oversize archives (default 20 MB, filterable via `exelearning_styles_max_zip_size`), and a strict file-extension allow-list.
+Uploaded ZIPs are validated against path traversal, absolute paths, oversize archives (default 20 MB, filterable via `exelearning_styles_max_zip_size`, and up to five times that once unpacked), file names a server could run (such as `shell.php.css`), and a strict file-extension allow-list.
 
 ## Developer hooks
 
