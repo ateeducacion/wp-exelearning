@@ -49,6 +49,7 @@ ELPX files are stored and served by your WordPress site, and the bundled editor 
 
 * **YouTube** (youtube.com, youtube-nocookie.com): plays YouTube videos an author embeds or uses in video-based iDevices, through the YouTube IFrame Player API. Terms: https://www.youtube.com/t/terms - Privacy: https://policies.google.com/privacy
 * **Vimeo** (player.vimeo.com): plays Vimeo videos an author embeds. Terms: https://vimeo.com/terms - Privacy: https://vimeo.com/privacy
+* **Dailymotion** (www.dailymotion.com, geo.dailymotion.com): plays Dailymotion videos an author embeds. Terms: https://legal.dailymotion.com/en/terms-of-use/ - Privacy: https://legal.dailymotion.com/en/privacy-policy/
 * **GeoGebra** (geogebra.org, cdn.geogebra.org): the GeoGebra iDevice sends the material identifier the author enters to https://www.geogebra.org/api/json.php, then loads the GeoGebra applet and that material whenever the activity is shown. Terms: https://www.geogebra.org/tos - Privacy: https://www.geogebra.org/privacy
 * **EducaMadrid Mediateca** (mediateca.educa.madrid.org): plays Mediateca audio and video an author selects; for interactive videos from Mediateca it also loads Mediateca's player script. Legal notice, privacy and cookies: https://mediateca.educa.madrid.org/aviso-legal
 
