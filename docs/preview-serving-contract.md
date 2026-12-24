@@ -45,14 +45,20 @@ permalink formats. Ordinary media sources keep their existing delivery path.
 Package responses use `frame-src 'self'` so parsing an iframe cannot start
 a second provider request. External sites must go through the trusted viewer or a link.
 The shared player handles supported embeds after a click. It reconstructs the provider URL from
-validated data and positions the player inside the visible package. Interactive activities with
-playback controls can use a separate panel to keep their questions visible. Unrecognized embeds
-have a link fallback. Author code can make requests of its own.
+validated data and positions the player inside the visible package. An ordinary embed plays in its
+own box. A video that an activity drives, in Interactive Video and the question games, plays inside
+that activity's video area. Unrecognized embeds have a link fallback. Author code can make requests
+of its own.
 
 WordPress registers `[data-exe-player] > iframe[sandbox]` with
 `window.exeExternalMediaHost.observe()`. The shared host handles attachment and teardown
 as frames enter and leave the page. Gutenberg uses its canvas window and releases its player
 when the component unmounts. WordPress owns the frame markup, poster and fullscreen controls.
+The host draws the player over the frame, as a child of the frame's parent element.
+The shortcode, block, block editor, viewer and attachment preview frames carry
+`allow="fullscreen *"`, so a game's own fullscreen button works. A bare `fullscreen` names the
+origin of the frame's address, which the sandboxed package never has. The two Media Library
+modal thumbnails take no pointer and carry no `allow`.
 
 **Deployment check.** A server must deny direct requests for package documents under
 `wp-content/uploads/exelearning/`. The upload handler writes the Apache rules. Servers that ignore
@@ -97,7 +103,7 @@ The editor and WordPress retain those credentials outside the package.
 
 The first editor revision with local opaque preview was
 [e71f09c37](https://github.com/ateeducacion/exelearning/commit/e71f09c37d44b4652c11e39424a84b22b7606af0).
-For this branch use complete eXeLearning [2c898860f](https://github.com/ateeducacion/exelearning/commit/2c898860fe048e2d1071ce689b7a1d7ba298a069)
+For this branch use complete eXeLearning [5a3156e9d](https://github.com/ateeducacion/exelearning/commit/5a3156e9d388f277a70261aeef7b05c5f9afe04f)
 or a release containing those changes and the identical player. With the Save button hidden,
 Ctrl/Cmd+S must reach WordPress without downloading a local copy. The player revision alone
 does not identify the editor. The existing `v4.0.6` pin predates isolation.
@@ -110,7 +116,7 @@ build the editor from the reviewed commit and verify the paired player.
 
 ```sh
 EXELEARNING_EDITOR_REPO_URL=https://github.com/ateeducacion/exelearning.git \
-EXELEARNING_EDITOR_REF=2c898860fe048e2d1071ce689b7a1d7ba298a069 \
+EXELEARNING_EDITOR_REF=5a3156e9d388f277a70261aeef7b05c5f9afe04f \
 EXELEARNING_EDITOR_REF_TYPE=branch make build-editor
 make check-editor-viewer
 ```
@@ -144,7 +150,7 @@ Check the site and directory owner first. Published packages and uploads need no
 The library under `assets/js/exe_external_media/` is the same distribution used by the
 [Moodle plugin](https://github.com/ateeducacion/moodle-mod_exelearning/pull/1) development build.
 The source is dual licensed under AGPL-3.0-or-later or GPL-3.0-or-later.
-The bundles come from [eXeLearning 28b2b7c6d](https://github.com/ateeducacion/exelearning/tree/28b2b7c6db156def05b2a332ca3e8abfdec2ed5c).
+The bundles come from [eXeLearning 5a3156e9d](https://github.com/ateeducacion/exelearning/tree/5a3156e9d388f277a70261aeef7b05c5f9afe04f).
 In a clean checkout of that revision, with the plugin directory in `$PLUGIN`, run
 
 ```sh

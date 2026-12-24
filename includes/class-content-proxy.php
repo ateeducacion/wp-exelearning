@@ -25,6 +25,12 @@ class ExeLearning_Content_Proxy {
 	/** Keep scripts, forms and downloads inside an opaque origin, including on direct visits. */
 	const SANDBOX = 'allow-scripts allow-forms allow-downloads';
 
+	/**
+	 * Lets a package put one of its own elements in fullscreen. The wildcard is needed because a
+	 * bare `fullscreen` names the origin of the frame's address, which a sandboxed document never has.
+	 */
+	const ALLOW = 'fullscreen *';
+
 	/** Script-capable image and data files have no need for package scripts. */
 	private const DATA_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; sandbox";
 

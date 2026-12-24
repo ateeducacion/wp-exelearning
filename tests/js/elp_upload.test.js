@@ -621,9 +621,10 @@ describe( 'elp-upload: opaque preview', () => {
 		previewUrl: 'http://example.test/preview/index.html',
 	};
 	const sandbox = 'allow-scripts allow-forms allow-downloads';
+	const allow = 'fullscreen *';
 
 	beforeEach( () => {
-		window.exeLearningBlockEditor = { sandbox };
+		window.exeLearningBlockEditor = { sandbox, allow };
 	} );
 
 	it( 'keeps the teacher selector hidden by default and cannot show a leave-site dialog', () => {
@@ -633,6 +634,18 @@ describe( 'elp-upload: opaque preview', () => {
 		expect( frame.getAttribute( 'sandbox' ) ).toBe( sandbox );
 		expect( frame.getAttribute( 'sandbox' ) ).not.toMatch( /allow-same-origin|allow-modals/ );
 		expect( frame.getAttribute( 'referrerpolicy' ) ).toBe( 'no-referrer' );
+	} );
+
+	it( 'lets a game inside the opaque package go fullscreen', () => {
+		const { container } = renderEdit( preview );
+		// A bare `fullscreen` names the origin of the frame's address, which the sandboxed package never has.
+		expect( container.querySelector( 'iframe' ).getAttribute( 'allow' ) ).toBe( 'fullscreen *' );
+	} );
+
+	it( 'takes the fullscreen permission from the WordPress configuration', () => {
+		window.exeLearningBlockEditor = { sandbox, allow: 'fullscreen https://example.test' };
+		const { container } = renderEdit( preview );
+		expect( container.querySelector( 'iframe' ).getAttribute( 'allow' ) ).toBe( 'fullscreen https://example.test' );
 	} );
 
 	it( 'sends the teacher setting in the package URL and removes it when disabled', () => {

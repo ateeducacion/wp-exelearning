@@ -244,6 +244,22 @@ class ShortcodesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test the package frame lets its opaque document use fullscreen.
+	 */
+	public function test_iframe_delegates_fullscreen_to_an_opaque_document() {
+		$attachment_id = $this->factory->attachment->create();
+		$hash          = str_repeat( 'c', 40 );
+		update_post_meta( $attachment_id, '_exelearning_extracted', $hash );
+		update_post_meta( $attachment_id, '_exelearning_has_preview', '1' );
+
+		$result = $this->shortcodes->display_exelearning( array( 'id' => $attachment_id ) );
+
+		// A bare `fullscreen` names the origin of the frame's address, which the sandboxed package never has.
+		$this->assertStringContainsString( 'allow="fullscreen *"', $result );
+		$this->assertStringNotContainsString( 'allow="fullscreen"', $result );
+	}
+
+	/**
 	 * Test custom height attribute is respected.
 	 */
 	public function test_custom_height_attribute() {

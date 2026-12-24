@@ -106,7 +106,10 @@ class ExeLearning_Elp_Upload_Block {
 		wp_localize_script(
 			'exelearning-elp-block',
 			'exeLearningBlockEditor',
-			array( 'sandbox' => ExeLearning_Content_Proxy::SANDBOX )
+			array(
+				'sandbox' => ExeLearning_Content_Proxy::SANDBOX,
+				'allow'   => ExeLearning_Content_Proxy::ALLOW,
+			)
 		);
 
 		// Load JavaScript translations the standard way: WordPress serves the
@@ -402,6 +405,7 @@ class ExeLearning_Elp_Upload_Block {
                 style="width: 100%%; height: %dpx; border: 1px solid #ddd; border-radius: 4px;"
                 title="%s"
                 loading="lazy"
+                allow="%s"
                 sandbox="%s"
                 onload="this.dataset.exeLoaded=1"
                 referrerpolicy="no-referrer"
@@ -409,6 +413,7 @@ class ExeLearning_Elp_Upload_Block {
 			$this->build_preview_url( $data ),
 			$data['height'],
 			esc_attr( get_the_title( $data['attachment_id'] ) ),
+			esc_attr( ExeLearning_Content_Proxy::ALLOW ),
 			esc_attr( ExeLearning_Content_Proxy::SANDBOX )
 		);
 		$html .= sprintf(

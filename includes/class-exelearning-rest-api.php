@@ -188,7 +188,7 @@ class ExeLearning_REST_API {
 		</head>
 		<body data-exe-player>
 			<iframe title="eXeLearning" sandbox="<?php echo esc_attr( ExeLearning_Content_Proxy::SANDBOX ); ?>"
-				referrerpolicy="no-referrer" allow="fullscreen"
+				referrerpolicy="no-referrer" allow="<?php echo esc_attr( ExeLearning_Content_Proxy::ALLOW ); ?>"
 				src="<?php echo esc_url( ExeLearning_Content_Proxy::get_proxy_url( $hash ) ); ?>"></iframe>
 			<?php wp_print_scripts( 'exelearning-embed' ); ?>
 		</body>

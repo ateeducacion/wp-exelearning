@@ -589,7 +589,7 @@ package-translations: mo l10n-php json
 # Check the plugin against the independently pinned player, even without an editor build.
 .PHONY: verify-player check-editor-viewer
 verify-player:
-	@node assets/js/exe_external_media/verify.mjs assets/js/exe_external_media --build-hash 1c1452ddea048be2e12fac993c14727cc022de6f7f8904dab69c78494067d519
+	@node assets/js/exe_external_media/verify.mjs assets/js/exe_external_media --build-hash 797e815cd079971364f6abc810fac7025c7245cd9bf35432b5a7e53b072dc231
 
 # Only distribute an editor with the isolated viewer and the same player as the plugin.
 check-editor-viewer: verify-player

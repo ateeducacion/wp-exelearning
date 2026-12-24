@@ -58,6 +58,8 @@ for (const surface of ['shortcode', 'block', 'viewer']) {
 		const sandbox = await iframe.getAttribute('sandbox');
 		expect(sandbox).toContain('allow-scripts');
 		expect(sandbox).not.toMatch(/allow-same-origin|allow-popups|allow-top-navigation/);
+		// A game inside the package can go fullscreen from its opaque document.
+		expect(await iframe.getAttribute('allow')).toBe('fullscreen *');
 		const doc = iframe.contentFrame();
 		await checkPackage(doc);
 		expect(await iframe.evaluate(el => el.contentDocument)).toBeNull();

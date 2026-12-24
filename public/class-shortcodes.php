@@ -365,7 +365,7 @@ class ExeLearning_Shortcodes {
                 style="width: 100%%; %s border: none;%s"
                 title="%s"
                 loading="lazy"
-                allow="fullscreen"
+                allow="%s"
                 sandbox="%s"
                 referrerpolicy="no-referrer"
             ></iframe>',
@@ -373,6 +373,7 @@ class ExeLearning_Shortcodes {
 			esc_attr( $this->height_style( $height ) ),
 			$is_poster ? ' display: none;' : '',
 			esc_attr( $title ),
+			esc_attr( ExeLearning_Content_Proxy::ALLOW ),
 			esc_attr( ExeLearning_Content_Proxy::SANDBOX )
 		);
 

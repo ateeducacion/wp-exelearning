@@ -207,6 +207,8 @@ class MediaLibraryTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'sandbox=', $output );
 		$this->assertStringContainsString( 'allow-downloads', $output );
 		$this->assertStringContainsString( 'referrerpolicy="no-referrer"', $output );
+		// A game inside the package can go fullscreen from its opaque document.
+		$this->assertStringContainsString( 'allow="fullscreen *"', $output );
 	}
 
 	/**

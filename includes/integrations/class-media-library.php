@@ -324,7 +324,7 @@ class ExeLearning_Media_Library {
 
 				wp_enqueue_script( 'exelearning-embed' );
 				echo '<div data-exe-player style="position: relative; width: 100%; height: 600px; overflow: auto; margin-bottom: 15px;">';
-				echo '<iframe src="' . esc_url( $preview_url ) . '" style="width: 100%; height: 100%; border: none;" sandbox="' . esc_attr( ExeLearning_Content_Proxy::SANDBOX ) . '" referrerpolicy="no-referrer"></iframe>';
+				echo '<iframe src="' . esc_url( $preview_url ) . '" style="width: 100%; height: 100%; border: none;" sandbox="' . esc_attr( ExeLearning_Content_Proxy::SANDBOX ) . '" allow="' . esc_attr( ExeLearning_Content_Proxy::ALLOW ) . '" referrerpolicy="no-referrer"></iframe>';
 				echo '</div>';
 				echo '<p><a href="' . esc_url( rest_url( 'exelearning/v1/viewer/' . $directory ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open in new tab', 'exelearning' ) . '</a></p>';
 			} else {

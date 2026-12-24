@@ -535,6 +535,7 @@
                                     ref: iframeRef,
                                     src: previewUrl,
                                     sandbox: ( window.exeLearningBlockEditor || {} ).sandbox || '',
+                                    allow: ( window.exeLearningBlockEditor || {} ).allow || '',
                                     referrerPolicy: 'no-referrer',
                                     style: {
                                         width: '100%',
