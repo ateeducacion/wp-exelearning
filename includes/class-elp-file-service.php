@@ -277,8 +277,9 @@ class ExeLearning_Elp_File_Service {
 					'ELP archive contains a forbidden server-executable or server-configuration file.'
 				);
 			}
-			$total_bytes += isset( $stat['size'] ) ? (int) $stat['size'] : 0;
-			if ( $total_bytes > $max_bytes ) {
+			// A crafted entry can declare a negative size, which would offset the others.
+			$total_bytes += (int) $stat['size'];
+			if ( $stat['size'] < 0 || $total_bytes > $max_bytes ) {
 				return new WP_Error( 'elp_too_large', 'ELP archive is too large to extract.' );
 			}
 		}
@@ -334,12 +335,16 @@ class ExeLearning_Elp_File_Service {
 		if ( false === $stream ) {
 			return new WP_Error( 'elp_read_failed', 'Failed to read a file from the archive.' );
 		}
-		try {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Copy a stream to a validated local path without buffering its contents.
-			$written = file_put_contents( $target, $stream );
-		} finally {
-			fclose( $stream ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- ZipArchive stream.
+		// phpcs:disable WordPress.WP.AlternativeFunctions -- Local streams: a validated target and a ZipArchive entry.
+		$written = false;
+		$output  = fopen( $target, 'wb' );
+		if ( $output ) {
+			// An entry can hold more than it declares. One extra byte is enough to notice.
+			$written = stream_copy_to_stream( $stream, $output, min( $size, PHP_INT_MAX - 1 ) + 1 );
+			fclose( $output );
 		}
+		fclose( $stream );
+		// phpcs:enable WordPress.WP.AlternativeFunctions
 		if ( $written !== $size ) {
 			return new WP_Error( 'elp_write_failed', 'Failed to write an extracted file.' );
 		}
