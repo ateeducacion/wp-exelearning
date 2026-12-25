@@ -86,9 +86,9 @@ class ExeLearning_Style_Package {
 			return $verify;
 		}
 
-		// A config.xml takes a few KB. One over 1 MB is not read, so it is refused as invalid.
+		// A config.xml takes a few KB. One over 64 KB is not read, so it is refused as invalid.
 		$config_size = $zip->statName( $scan['config_path'] )['size'];
-		$config_xml  = $config_size > MB_IN_BYTES ? '' : $zip->getFromName( $scan['config_path'] );
+		$config_xml  = $config_size > 64 * KB_IN_BYTES ? '' : $zip->getFromName( $scan['config_path'] );
 		$zip->close();
 		if ( false === $config_xml ) {
 			return new WP_Error( 'zip_config_unreadable', __( 'config.xml could not be read from the archive.', 'exelearning' ) );
@@ -337,29 +337,13 @@ class ExeLearning_Style_Package {
 	}
 
 	/**
-	 * Flag entries that must never be extracted: absolute paths, traversal,
-	 * stream schemes, backslashes, empty names.
+	 * Flag entries that must never be extracted, with the same rule as courses.
 	 *
 	 * @param string $name Raw archive entry name.
 	 * @return bool
 	 */
 	public static function is_unsafe_entry( $name ) {
-		if ( '' === $name ) {
-			return true;
-		}
-		if ( false !== strpos( $name, '\\' ) ) {
-			return true;
-		}
-		if ( 0 === strpos( $name, '/' ) ) {
-			return true;
-		}
-		if ( preg_match( '#^[a-zA-Z]+://#', $name ) ) {
-			return true;
-		}
-		if ( preg_match( '#(^|/)\.\.(/|$)#', $name ) ) {
-			return true;
-		}
-		return false;
+		return ExeLearning_Elp_File_Service::is_unsafe_zip_entry( $name );
 	}
 
 	/**
@@ -454,7 +438,8 @@ class ExeLearning_Style_Package {
 			return false;
 		}
 
-		$prev_errors = libxml_use_internal_errors( true );
+		// Nothing reads the parser's errors, so PHP does not need to store them.
+		$prev_errors = libxml_use_internal_errors( false );
 		$prev_entity = null;
 		// On PHP < 8 also disable the external-entity loader as defense in depth.
 		if ( function_exists( 'libxml_disable_entity_loader' ) && PHP_VERSION_ID < 80000 ) {
@@ -464,13 +449,19 @@ class ExeLearning_Style_Package {
 		// LIBXML_NONET blocks network access. LIBXML_NOENT is intentionally NOT
 		// set: it would turn ON entity substitution, which (combined with a
 		// SYSTEM entity) enables local file disclosure.
-		$xml = simplexml_load_string( $xml_source, 'SimpleXMLElement', LIBXML_NONET );
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The options do not cover the errors of xml:id.
+		$xml = @simplexml_load_string( $xml_source, 'SimpleXMLElement', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING );
 		if ( null !== $prev_entity && function_exists( 'libxml_disable_entity_loader' ) ) {
 			// phpcs:ignore Generic.PHP.DeprecatedFunctions.Deprecated -- Only invoked on PHP < 8 where it is not deprecated.
 			libxml_disable_entity_loader( $prev_entity );
 		}
-		libxml_clear_errors();
 		libxml_use_internal_errors( $prev_errors );
+
+		// Check the parsed document too, so the answer is the same in every encoding.
+		// PHP can come without the DOM extension, and this also runs on the settings page.
+		if ( false !== $xml && function_exists( 'dom_import_simplexml' ) && null !== dom_import_simplexml( $xml )->ownerDocument->doctype ) {
+			return false;
+		}
 
 		return $xml;
 	}

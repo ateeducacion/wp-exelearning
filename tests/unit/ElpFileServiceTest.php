@@ -320,7 +320,7 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 	public function test_validate_elp_file_read_failed() {
 		// Mock ZipArchive to return false on getFromName.
 		$zip_mock = $this->getMockBuilder( 'ZipArchive' )
-			->onlyMethods( array( 'open', 'locateName', 'getFromName', 'close' ) )
+			->onlyMethods( array( 'open', 'locateName', 'statName', 'getFromName', 'close' ) )
 			->getMock();
 
 		$zip_mock->expects( $this->once() )
@@ -331,6 +331,8 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 			->method( 'locateName' )
 			->with( 'content.xml' )
 			->willReturn( 0 ); // Found.
+
+		$zip_mock->method( 'statName' )->willReturn( array( 'size' => 1 ) );
 
 		$zip_mock->expects( $this->once() )
 			->method( 'getFromName' )
@@ -393,6 +395,8 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 			'backslash path'     => array( '..\\evil.php', true ),
 			'stream wrapper'     => array( 'phar://evil', true ),
 			'empty'              => array( '', true ),
+			'20 folders'         => array( str_repeat( 'a/', 20 ) . 'index.html', false ),
+			'21 folders'         => array( str_repeat( 'a/', 21 ) . 'index.html', true ),
 		);
 	}
 
@@ -412,6 +416,7 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertEquals( 'elp_unsafe_entry', $result->get_error_code() );
+		$this->assertSame( __( 'Refused unsafe archive entry during extraction.', 'exelearning' ), $result->get_error_message() );
 
 		// The traversal target must not have been written outside the destination.
 		$this->assertFileDoesNotExist( dirname( rtrim( $dest, '/' ), 2 ) . '/evil.php' );
@@ -637,6 +642,65 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 		$this->assertSame( array(), glob( trailingslashit( $destination ) . '*' ) );
 
 		ExeLearning_Filesystem::recursive_delete( $destination );
+	}
+
+	/**
+	 * The sizes an archive declares may add up to the budget, and a negative
+	 * one is refused instead of making room for the others.
+	 *
+	 * @dataProvider provide_declared_sizes
+	 *
+	 * @param int[] $sizes    Declared sizes by entry name.
+	 * @param bool  $accepted Whether the archive fits in 10 bytes.
+	 */
+	public function test_extract_adds_up_the_declared_sizes( array $sizes, $accepted ) {
+		// ZipArchive cannot write a negative size, so the ZIP is built by hand,
+		// with the sizes in ZIP64 fields.
+		$body  = '';
+		$index = '';
+		foreach ( $sizes as $name => $size ) {
+			$contents = str_repeat( 'x', max( 0, $size ) );
+			$extra    = pack( 'vvPP', 1, 16, $size, strlen( $contents ) );
+			$header   = pack( 'vvvvvVVVvv', 45, 0, 0, 0, 33, crc32( $contents ), 0xFFFFFFFF, 0xFFFFFFFF, strlen( $name ), strlen( $extra ) );
+			$index   .= "PK\x01\x02" . pack( 'v', 45 ) . $header . pack( 'vvvVV', 0, 0, 0, 0, strlen( $body ) ) . $name . $extra;
+			$body    .= "PK\x03\x04" . $header . $name . $extra . $contents;
+		}
+		$archive = wp_tempnam( 'sizes.elpx' );
+		file_put_contents( $archive, $body . $index . "PK\x05\x06" . pack( 'vvvvVVv', 0, 0, count( $sizes ), count( $sizes ), strlen( $index ), strlen( $body ), 0 ) ); // phpcs:ignore
+		$destination = wp_tempnam( 'elp-sizes' );
+		wp_delete_file( $destination );
+		$budget = static function () {
+			return 10;
+		};
+
+		add_filter( 'exelearning_max_extract_bytes', $budget );
+		$result = $this->service->extract( $archive, $destination );
+		remove_filter( 'exelearning_max_extract_bytes', $budget );
+		$written = array_map( 'basename', glob( $destination . '/*' ) );
+		wp_delete_file( $archive );
+		ExeLearning_Filesystem::recursive_delete( $destination );
+
+		if ( $accepted ) {
+			$this->assertTrue( $result );
+			$this->assertSame( array( 'a', 'b.txt', 'c.txt' ), $written );
+			return;
+		}
+		$this->assertInstanceOf( 'WP_Error', $result );
+		$this->assertSame( 'elp_too_large', $result->get_error_code() );
+		$this->assertSame( array(), $written );
+	}
+
+	/**
+	 * Declared sizes, for a budget of 10 bytes.
+	 *
+	 * @return array[]
+	 */
+	public function provide_declared_sizes() {
+		return array(
+			'the whole budget' => array( array( 'a/' => 0, 'b.txt' => 4, 'c.txt' => 6 ), true ),
+			'one byte more'    => array( array( 'a/' => 0, 'b.txt' => 5, 'c.txt' => 6 ), false ),
+			'a negative size'  => array( array( 'a/' => -1, 'b.txt' => 5, 'c.txt' => 6 ), false ),
+		);
 	}
 
 	/**

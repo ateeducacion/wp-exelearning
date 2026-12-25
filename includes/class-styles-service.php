@@ -487,7 +487,7 @@ class ExeLearning_Styles_Service {
 
 	/**
 	 * Flag entries that must never be extracted: absolute paths, traversal,
-	 * stream schemes, backslashes, empty names.
+	 * stream schemes, backslashes, empty names, more than 20 folders.
 	 *
 	 * @param string $name Raw archive entry name.
 	 * @return bool
