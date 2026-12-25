@@ -414,7 +414,13 @@ msgid "This file was created with an older version of eXeLearning and is not com
 msgstr ""
 
 #: includes/class-elp-file-service.php
+#: includes/class-elp-file-service.php
 msgid "The file is not a valid eXeLearning file (.elpx)."
+msgstr ""
+
+#: includes/class-elp-file-service.php
+#: includes/class-style-package.php
+msgid "Refused unsafe archive entry during extraction."
 msgstr ""
 
 #: includes/class-elp-reprocessor.php
@@ -630,10 +636,6 @@ msgstr ""
 
 #: includes/class-style-package.php
 msgid "Failed to reopen ZIP archive."
-msgstr ""
-
-#: includes/class-style-package.php
-msgid "Refused unsafe archive entry during extraction."
 msgstr ""
 
 #: includes/class-style-package.php

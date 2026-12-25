@@ -118,9 +118,9 @@ class StylePackageTest extends WP_UnitTestCase {
 		$this->assertSame( 'zip_too_large', $result->get_error_code() );
 	}
 
-	/** Parsing XML takes many times its size in memory, so a config.xml may weigh up to 1 MB. */
+	/** Parsing XML takes many times its size in memory, so a config.xml may weigh up to 64 KB. */
 	public function test_validate_limits_the_size_of_config_xml() {
-		$config   = str_pad( $this->sample_config_xml( 'acme' ), MB_IN_BYTES );
+		$config   = str_pad( $this->sample_config_xml( 'acme' ), 64 * KB_IN_BYTES );
 		$fits     = $this->make_zip( array( 'config.xml' => $config ) );
 		$too_long = $this->make_zip( array( 'config.xml' => $config . ' ' ) );
 
@@ -442,6 +442,8 @@ class StylePackageTest extends WP_UnitTestCase {
 			'parent at end'   => array( 'a/..', true ),
 			'normal file'     => array( 'style.css', false ),
 			'nested file'     => array( 'icons/a.svg', false ),
+			'20 folders'      => array( str_repeat( 'a/', 20 ) . 'a.svg', false ),
+			'21 folders'      => array( str_repeat( 'a/', 21 ) . 'a.svg', true ),
 		);
 	}
 
@@ -607,6 +609,38 @@ class StylePackageTest extends WP_UnitTestCase {
 		$result = ExeLearning_Style_Package::parse_config_xml( $xxe );
 		$this->assertInstanceOf( 'WP_Error', $result );
 		$this->assertSame( 'style_bad_xml', $result->get_error_code() );
+	}
+
+	/**
+	 * A search in the text finds no DOCTYPE in UTF-16, so the parsed document is
+	 * checked too. The encoding itself is fine.
+	 */
+	public function test_parse_config_xml_rejects_a_doctype_in_utf16() {
+		$config = static function ( $doctype ) {
+			return mb_convert_encoding( '<?xml version="1.0" encoding="UTF-16"?>' . $doctype . '<theme><name>acme</name></theme>', 'UTF-16', 'UTF-8' );
+		};
+
+		$accepted = ExeLearning_Style_Package::parse_config_xml( $config( '' ) );
+		$refused  = ExeLearning_Style_Package::parse_config_xml( $config( '<!DOCTYPE theme>' ) );
+
+		$this->assertIsArray( $accepted );
+		$this->assertSame( 'acme', $accepted['name'] );
+		$this->assertInstanceOf( 'WP_Error', $refused );
+		$this->assertSame( 'style_bad_xml', $refused->get_error_code() );
+	}
+
+	/**
+	 * Errors that do not stop the parser are not stored, and the way of handling
+	 * them that was set before stays.
+	 */
+	public function test_parse_config_xml_does_not_store_parser_errors() {
+		$previous = libxml_use_internal_errors( true );
+
+		$config = ExeLearning_Style_Package::parse_config_xml( '<theme><name>acme</name><undeclared:prefix/><a xml:id="1"/></theme>' );
+
+		$this->assertIsArray( $config );
+		$this->assertSame( array(), libxml_get_errors() );
+		$this->assertTrue( libxml_use_internal_errors( $previous ) );
 	}
 
 	public function test_parse_config_xml_does_not_disclose_files_via_entity() {

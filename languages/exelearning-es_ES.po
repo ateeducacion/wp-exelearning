@@ -396,6 +396,11 @@ msgstr "Este archivo fue creado con una versión anterior de eXeLearning y no es
 msgid "The file is not a valid eXeLearning file (.elpx)."
 msgstr "El archivo no es un archivo válido de eXeLearning (.elpx)."
 
+#: includes/class-elp-file-service.php
+#: includes/class-style-package.php
+msgid "Refused unsafe archive entry during extraction."
+msgstr "Se rechazó una entrada no segura del archivo durante la extracción."
+
 #: includes/class-elp-reprocessor.php
 #: includes/class-exelearning-rest-api.php
 msgid "Invalid attachment ID."
@@ -597,10 +602,6 @@ msgstr "Tipo de archivo no permitido en el paquete de estilo: %s"
 #: includes/class-style-package.php
 msgid "Failed to reopen ZIP archive."
 msgstr "No se pudo reabrir el archivo ZIP."
-
-#: includes/class-style-package.php
-msgid "Refused unsafe archive entry during extraction."
-msgstr "Se rechazó una entrada no segura del archivo durante la extracción."
 
 #: includes/class-style-package.php
 msgid "Refused path traversal during extraction."

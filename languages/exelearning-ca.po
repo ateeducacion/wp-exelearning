@@ -396,6 +396,11 @@ msgstr "Aquest fitxer va ser creat amb una versió anterior d'eXeLearning i no �
 msgid "The file is not a valid eXeLearning file (.elpx)."
 msgstr "El fitxer no és un fitxer vàlid d'eXeLearning (.elpx)."
 
+#: includes/class-elp-file-service.php
+#: includes/class-style-package.php
+msgid "Refused unsafe archive entry during extraction."
+msgstr "S'ha rebutjat una entrada d'arxiu insegura durant l'extracció."
+
 #: includes/class-elp-reprocessor.php
 #: includes/class-exelearning-rest-api.php
 msgid "Invalid attachment ID."
@@ -597,10 +602,6 @@ msgstr "Tipus de fitxer no permès al paquet d'estil: %s"
 #: includes/class-style-package.php
 msgid "Failed to reopen ZIP archive."
 msgstr "No s'ha pogut tornar a obrir l'arxiu ZIP."
-
-#: includes/class-style-package.php
-msgid "Refused unsafe archive entry during extraction."
-msgstr "S'ha rebutjat una entrada d'arxiu insegura durant l'extracció."
 
 #: includes/class-style-package.php
 msgid "Refused path traversal during extraction."

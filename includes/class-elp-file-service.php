@@ -21,6 +21,42 @@ if ( ! defined( 'WPINC' ) ) {
 class ExeLearning_Elp_File_Service {
 
 	/**
+	 * How content.xml has to start: as plain UTF-8, with no declarations inside
+	 * its DOCTYPE, so that the sum in parse_xml() counts all its markup.
+	 *
+	 * @var string
+	 */
+	const XML_START = '~^(?:\xEF\xBB\xBF)?+'
+		. '(?:<\?xml\s+version\s*=\s*["\']1\.\d["\'](?:\s+encoding\s*=\s*["\']UTF-?8["\'])?+(?:\s+standalone\s*=\s*["\'](?:yes|no)["\'])?+\s*+\?>)?+'
+		. '(?:\s++|<!--(?>.*?-->)|<!DOCTYPE(?:[^\[>"\']|"[^"]*+"|\'[^\']*+\')*+>)*+'
+		. '<[a-z_]~is';
+
+	/**
+	 * A tag with more than 100 attributes, or a prefix with an address of 1,000
+	 * characters or more. Real courses have up to 11 and 28. White space is
+	 * written out because "\s" depends on the locale.
+	 *
+	 * @var string
+	 */
+	const XML_SLOW_MARKUP = '~<[^ \t\r\n<>"\'=]++(?:[ \t\r\n]++[^ \t\r\n<>"\'=]++[ \t\r\n]*+=[ \t\r\n]*+(?:"[^"]*+"|\'[^\']*+\')){101}'
+		. '|xmlns:[^<>"\':=]++=[ \t\r\n]*+(?:"[^"]{1000}|\'[^\']{1000})~';
+
+	/**
+	 * The start of an element or an attribute whose name has a prefix. Real
+	 * courses have up to 20.
+	 *
+	 * @var string
+	 */
+	const XML_PREFIXED_NAME = '~<[^ \t\r\n<>"\'=:/]++:|[ \t\r\n][^ \t\r\n<>"\'=:/]++:[^ \t\r\n<>"\'=:]++[ \t\r\n]*+=~';
+
+	/**
+	 * Most that the sum in parse_xml() may be. The largest real course has 498,786.
+	 *
+	 * @var int
+	 */
+	const MAX_XML_SUM = 1000000;
+
+	/**
 	 * ELP file version (always 3, v2 is not supported).
 	 *
 	 * @var int
@@ -93,7 +129,8 @@ class ExeLearning_Elp_File_Service {
 
 		$this->version = 3;
 
-		$xml_content = $zip->getFromName( 'content.xml' );
+		// Over this size it is always over the limit in parse_xml().
+		$xml_content = $zip->statName( 'content.xml' )['size'] > 60 * self::MAX_XML_SUM ? '' : $zip->getFromName( 'content.xml' );
 		$zip->close();
 
 		if ( false === $xml_content ) {
@@ -110,14 +147,37 @@ class ExeLearning_Elp_File_Service {
 	 * @return true|WP_Error True on success, WP_Error on failure.
 	 */
 	private function parse_xml( string $xml_content ) {
-		libxml_use_internal_errors( true );
-		$xml = simplexml_load_string( $xml_content );
+		// PHP's memory limit does not count the parsed tree, which grows with the
+		// markup and the text. Prefixes take time instead, to declare and to use.
+		$sum = strlen( $xml_content ) / 60 + substr_count( $xml_content, '<' ) + substr_count( $xml_content, '=' )
+			+ substr_count( $xml_content, '&' ) + 500 * substr_count( $xml_content, 'xmlns:' )
+			+ 10 * preg_match_all( self::XML_PREFIXED_NAME, $xml_content );
+		// A comment also adds a thousandth of its length for each double hyphen inside it.
+		$start = strpos( $xml_content, '<!--' );
+		while ( false !== $start && $sum <= self::MAX_XML_SUM ) {
+			$end  = strpos( $xml_content, '-->', $start + 4 );
+			$end  = false === $end ? strlen( $xml_content ) : $end;
+			$sum += ( $end - $start ) * substr_count( $xml_content, '--', $start, $end - $start ) / 1000;
+			// That end can be part of the next start, as in "<!--->".
+			$start = strpos( $xml_content, '<!--', $end - 3 );
+		}
+		if (
+			$sum > self::MAX_XML_SUM
+			|| 1 !== preg_match( self::XML_START, $xml_content )
+			|| 0 !== preg_match( self::XML_SLOW_MARKUP, $xml_content )
+		) {
+			return new WP_Error( 'elp_xml_error', __( 'The file is not a valid eXeLearning file (.elpx).', 'exelearning' ) );
+		}
+
+		// Only the last error is read, so PHP does not need to store them all.
+		$previous = libxml_use_internal_errors( false );
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The options do not cover the errors of xml:id.
+		$xml = @simplexml_load_string( $xml_content, 'SimpleXMLElement', LIBXML_NOERROR | LIBXML_NOWARNING );
+		libxml_use_internal_errors( $previous );
 
 		if ( false === $xml ) {
-			$errors = libxml_get_errors();
-			libxml_clear_errors();
-			$message = ! empty( $errors ) ? $errors[0]->message : 'Unknown error';
-			return new WP_Error( 'elp_xml_error', 'XML Parsing error: ' . $message );
+			$error = libxml_get_last_error();
+			return new WP_Error( 'elp_xml_error', 'XML Parsing error: ' . ( $error ? $error->message : 'Unknown error' ) );
 		}
 
 		$this->extract_v3_metadata( $xml );
@@ -136,35 +196,27 @@ class ExeLearning_Elp_File_Service {
 			return;
 		}
 
+		$fields = array(
+			'pp_title'                => 'title',
+			'pp_description'          => 'description',
+			'pp_author'               => 'author',
+			'license'                 => 'license',
+			'lom_general_language'    => 'language',
+			'pp_learningResourceType' => 'learning_resource_type',
+		);
 		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XML property name from ELP format.
 		foreach ( $xml->odeProperties->odeProperty as $property ) {
-			$key = (string) $property->key;
-			// Strip any markup: these values come from an untrusted uploaded
-			// .elpx and are later surfaced in admin JS (media modal) and post
-			// meta. Sanitizing at parse time keeps every downstream consumer safe.
-			$value = sanitize_text_field( (string) $property->value );
-
-			switch ( $key ) {
-				case 'pp_title':
-					$this->metadata['title'] = $value;
-					break;
-				case 'pp_description':
-					$this->metadata['description'] = $value;
-					break;
-				case 'pp_author':
-					$this->metadata['author'] = $value;
-					break;
-				case 'license':
-					$this->metadata['license'] = $value;
-					break;
-				case 'lom_general_language':
-					$this->metadata['language'] = $value;
-					break;
-				case 'pp_learningResourceType':
-					$this->metadata['learning_resource_type'] = $value;
-					break;
+			// Those used have up to 572 bytes in real courses. A long text takes much longer to read and clean.
+			$key = strlen( $property->asXML() ) > 10 * KB_IN_BYTES ? '' : (string) $property->key;
+			if ( isset( $fields[ $key ] ) ) {
+				$this->metadata[ $fields[ $key ] ] = (string) $property->value;
 			}
 		}
+
+		// Strip any markup: these values come from an untrusted uploaded
+		// .elpx and are later surfaced in admin JS (media modal) and post
+		// meta. Sanitizing at parse time keeps every downstream consumer safe.
+		$this->metadata = array_map( 'sanitize_text_field', $this->metadata );
 	}
 
 	/**
@@ -269,7 +321,7 @@ class ExeLearning_Elp_File_Service {
 			}
 			$name = (string) $stat['name'];
 			if ( self::is_unsafe_zip_entry( $name ) ) {
-				return new WP_Error( 'elp_unsafe_entry', 'Refused unsafe archive entry during extraction.' );
+				return new WP_Error( 'elp_unsafe_entry', __( 'Refused unsafe archive entry during extraction.', 'exelearning' ) );
 			}
 			if ( self::is_forbidden_archive_entry( $name ) ) {
 				return new WP_Error(
@@ -277,8 +329,9 @@ class ExeLearning_Elp_File_Service {
 					'ELP archive contains a forbidden server-executable or server-configuration file.'
 				);
 			}
-			$total_bytes += isset( $stat['size'] ) ? (int) $stat['size'] : 0;
-			if ( $total_bytes > $max_bytes ) {
+			// A crafted entry can declare a negative size, which would offset the others.
+			$total_bytes += (int) $stat['size'];
+			if ( $stat['size'] < 0 || $total_bytes > $max_bytes ) {
 				return new WP_Error( 'elp_too_large', 'ELP archive is too large to extract.' );
 			}
 		}
@@ -344,7 +397,7 @@ class ExeLearning_Elp_File_Service {
 	 * Flag archive entries that must never be extracted.
 	 *
 	 * Rejects empty names, backslashes, absolute paths, stream wrappers
-	 * (e.g. phar://), and any parent-directory traversal.
+	 * (e.g. phar://), any parent-directory traversal, and more than 20 folders.
 	 *
 	 * @param string $name Raw archive entry name.
 	 * @return bool True if the entry is unsafe and must be skipped.
@@ -365,7 +418,8 @@ class ExeLearning_Elp_File_Service {
 		if ( preg_match( '#(^|/)\.\.(/|$)#', $name ) ) {
 			return true;
 		}
-		return false;
+		// The limit on files does not count the folders each one needs. Real courses nest up to 6.
+		return substr_count( $name, '/' ) > 20;
 	}
 
 	/**
