@@ -251,7 +251,7 @@ class ExeLearning_Elp_Upload_Handler {
 
 		$htaccess_content = <<<'HTACCESS'
 # Security: Control direct access to eXeLearning extracted content
-# Script-capable documents (HTML, SVG, XML) must go through the secure proxy
+# Package documents (HTML, SVG, XML, PDF) must go through the secure proxy
 # controller (for CSP / script-blocking headers); other static assets may be
 # served directly. NOTE: svg and xml are intentionally NOT in this allow-list.
 
@@ -259,7 +259,7 @@ class ExeLearning_Elp_Upload_Handler {
     RewriteEngine On
 
     # Allow non-executable static assets to be served directly
-    RewriteCond %{REQUEST_URI} \.(css|js|json|png|jpe?g|gif|webp|ico|woff2?|ttf|eot|otf|mp[34]|webm|og[gv]|wav|pdf|zip|txt)$ [NC]
+    RewriteCond %{REQUEST_URI} \.(css|js|json|png|jpe?g|gif|webp|ico|woff2?|ttf|eot|otf|mp[34]|webm|og[gv]|wav|zip|txt)$ [NC]
     RewriteRule ^ - [L]
 
     # Block direct access to everything else (HTML, SVG, XML, etc.)

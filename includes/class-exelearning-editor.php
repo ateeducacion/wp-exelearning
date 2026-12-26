@@ -234,38 +234,11 @@ class ExeLearning_Editor {
 			return;
 		}
 
-		wp_enqueue_script(
-			'exelearning-editor',
-			EXELEARNING_PLUGIN_URL . 'assets/js/exelearning-editor.js',
-			array( 'jquery' ),
-			EXELEARNING_VERSION,
-			true
-		);
-
-		wp_localize_script(
-			'exelearning-editor',
-			'exelearningEditorVars',
-			array(
-				'editorPageUrl' => admin_url( 'admin.php?page=exelearning-editor' ),
-				'restUrl'       => rest_url( 'exelearning/v1' ),
-				'nonce'         => wp_create_nonce( 'wp_rest' ),
-				'editorNonce'   => wp_create_nonce( 'exelearning_editor' ),
-				'i18n'          => array(
-					'editInExelearning' => __( 'Edit in eXeLearning', 'exelearning' ),
-					'close'             => __( 'Close', 'exelearning' ),
-					'saveToWordPress'   => __( 'Save to WordPress', 'exelearning' ),
-					'saving'            => __( 'Saving...', 'exelearning' ),
-					'pleaseWait'        => __( 'Please wait while the file is being saved.', 'exelearning' ),
-					'saveFailed'        => __( 'Failed to save the file.', 'exelearning' ),
-					'unsavedChanges'    => __( 'You have unsaved changes. Are you sure you want to close?', 'exelearning' ),
-				),
-			)
-		);
+		$this->enqueue_editor_scripts_for_blocks();
 	}
 
 	/**
-	 * Enqueue editor scripts specifically for the block editor.
-	 * This ensures the ExeLearningEditor is available when the block is loaded.
+	 * Load the same editor and messages on media and block editor screens.
 	 */
 	public function enqueue_editor_scripts_for_blocks() {
 		wp_enqueue_script(
@@ -290,7 +263,10 @@ class ExeLearning_Editor {
 					'saveToWordPress'   => __( 'Save to WordPress', 'exelearning' ),
 					'saving'            => __( 'Saving...', 'exelearning' ),
 					'pleaseWait'        => __( 'Please wait while the file is being saved.', 'exelearning' ),
+					'loadFailed'        => __( 'Could not open the project. Saving is disabled.', 'exelearning' ),
 					'saveFailed'        => __( 'Failed to save the file.', 'exelearning' ),
+					'exportTimeout'     => __( 'The editor did not respond. Nothing was sent. Try saving again.', 'exelearning' ),
+					'saveUnknown'       => __( 'WordPress did not confirm the save. Check the file before trying again.', 'exelearning' ),
 					'unsavedChanges'    => __( 'You have unsaved changes. Are you sure you want to close?', 'exelearning' ),
 				),
 			)

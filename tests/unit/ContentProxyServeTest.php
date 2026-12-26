@@ -19,6 +19,8 @@
  *
  * @covers ExeLearning_Content_Proxy
  * @covers ExeLearning_Content_Url_Rewriter
+ * @covers ExeLearning_Asset_Response
+ * @covers \ExeLearningWP\ContentDelivery\AssetResponse
  */
 class ContentProxyServeTest extends WP_UnitTestCase {
 
@@ -89,6 +91,8 @@ class ContentProxyServeTest extends WP_UnitTestCase {
 		);
 
 		$output = $this->serve( 'index.html' );
+		$this->assertStringContainsString( 'exe-external-media-child.min.js?ver=' . EXELEARNING_VERSION, $output );
+		$this->assertLessThan( strpos( $output, '<link' ), strpos( $output, 'exe-external-media-child.min.js' ) );
 
 		$this->assertStringContainsString(
 			ExeLearning_Content_Proxy::get_proxy_url( $this->hash, 'page2.html' ),
@@ -101,7 +105,7 @@ class ContentProxyServeTest extends WP_UnitTestCase {
 			'Images must be linked directly from the uploads directory.'
 		);
 		$this->assertStringContainsString(
-			ExeLearning_Content_Proxy::get_uploads_url( $this->hash, 'css/style.css' ),
+			ExeLearning_Content_Proxy::get_proxy_url( $this->hash, 'css/style.css' ),
 			$output
 		);
 	}
@@ -111,7 +115,7 @@ class ContentProxyServeTest extends WP_UnitTestCase {
 	 * stylesheet lives in, not against the package root.
 	 */
 	public function test_serve_file_resolves_css_urls_against_the_stylesheet_directory() {
-		$this->write( 'css/style.css', 'body{background:url(../images/bg.png)}.i{background:url("icon.svg")}' );
+		$this->write( 'css/style.css', 'body{background:url(../images/bg.png)}.i{background:url("icon.svg")}@font-face{src:url("../fonts/f.woff2")}' );
 
 		$output = $this->serve( 'css/style.css' );
 
@@ -124,6 +128,11 @@ class ContentProxyServeTest extends WP_UnitTestCase {
 			ExeLearning_Content_Proxy::get_proxy_url( $this->hash, 'css/icon.svg' ),
 			$output,
 			'SVG is script-capable and must be routed through the proxy.'
+		);
+		$this->assertStringContainsString(
+			ExeLearning_Content_Proxy::get_proxy_url( $this->hash, 'fonts/f.woff2' ),
+			$output,
+			'Relative font URLs need anonymous CORS even when asset proxying is off.'
 		);
 	}
 
@@ -145,6 +154,79 @@ class ContentProxyServeTest extends WP_UnitTestCase {
 		$this->write( 'images/logo.png', $bytes );
 
 		$this->assertSame( $bytes, $this->serve( 'images/logo.png' ) );
+	}
+
+	/**
+	 * A short read must not append an error message to the bytes already sent.
+	 */
+	public function test_interrupted_range_keeps_binary_output_intact() {
+		$this->write( 'clip.mp4', 'abcdefghij' );
+		$server   = $_SERVER;
+		$statuses = array();
+		$truncate = function ( $header, $code ) use ( &$statuses ) {
+			$statuses[] = $code;
+			if ( 206 === $code ) {
+				$this->write( 'clip.mp4', 'abc' );
+			}
+			return $header;
+		};
+		add_filter( 'status_header', $truncate, 10, 2 );
+		try {
+			$_SERVER = array( 'REQUEST_METHOD' => 'GET', 'HTTP_RANGE' => 'bytes=1-7' ) + $server;
+			$this->assertSame( 'bc', $this->serve( 'clip.mp4' ) );
+			$this->assertSame( array( 206, 500 ), $statuses );
+		} finally {
+			remove_filter( 'status_header', $truncate );
+			$_SERVER = $server;
+		}
+	}
+
+	/**
+	 * Exercise the published media path from the incoming HTTP headers to the response body.
+	 *
+	 * @dataProvider media_requests
+	 *
+	 * @param array  $headers  Request headers in PHP server format.
+	 * @param string $expected Expected response bytes.
+	 */
+	public function test_published_media_response( $headers, $expected ) {
+		$this->write( 'clip.mp4', 'abcdefghij' );
+		$server = $_SERVER;
+		try {
+			$_SERVER = $headers + array( 'REQUEST_METHOD' => 'GET' ) + $server;
+			$this->assertSame( $expected, $this->serve( 'clip.mp4' ) );
+		} finally {
+			$_SERVER = $server;
+		}
+	}
+
+	/**
+	 * Malformed and multipart ranges return the full file. Unsatisfiable ranges return no bytes.
+	 *
+	 * @return array[]
+	 */
+	public static function media_requests() {
+		$full = 'abcdefghij';
+		return array(
+			'whole'             => array( array(), $full ),
+			'window'            => array( array( 'HTTP_RANGE' => 'bytes=2-5' ), 'cdef' ),
+			'open ended'        => array( array( 'HTTP_RANGE' => 'bytes=4-' ), 'efghij' ),
+			'suffix'            => array( array( 'HTTP_RANGE' => 'bytes=-3' ), 'hij' ),
+			'clamped end'       => array( array( 'HTTP_RANGE' => 'bytes=8-99' ), 'ij' ),
+			'past EOF'          => array( array( 'HTTP_RANGE' => 'bytes=10-' ), '' ),
+			'zero suffix'       => array( array( 'HTTP_RANGE' => 'bytes=-0' ), '' ),
+			'last before first' => array( array( 'HTTP_RANGE' => 'bytes=5-2' ), $full ),
+			'multiple ranges'   => array( array( 'HTTP_RANGE' => 'bytes=0-1,3-4' ), $full ),
+			'other unit'        => array( array( 'HTTP_RANGE' => 'items=0-1' ), $full ),
+			'empty range'       => array( array( 'HTTP_RANGE' => 'bytes=-' ), $full ),
+			'invalid range'     => array( array( 'HTTP_RANGE' => 'not-a-range' ), $full ),
+			'wildcard'          => array( array( 'HTTP_IF_NONE_MATCH' => '*' ), '' ),
+			'quoted wildcard'   => array( array( 'HTTP_IF_NONE_MATCH' => '"a,*,b"' ), $full ),
+			'empty tag'         => array( array( 'HTTP_IF_NONE_MATCH' => '' ), $full ),
+			'stale revision'    => array( array( 'HTTP_IF_NONE_MATCH' => 'W/"old"' ), $full ),
+			'stale range'       => array( array( 'HTTP_RANGE' => 'bytes=2-5', 'HTTP_IF_RANGE' => '"old"' ), $full ),
+			'HEAD with range'   => array( array( 'HTTP_RANGE' => 'bytes=2-5', 'REQUEST_METHOD' => 'HEAD' ), '' ),
+		);
 	}
 
 	/**
@@ -324,7 +406,9 @@ class ContentProxyServeTest extends WP_UnitTestCase {
 		$html = '<div style="background:url(/theme/bg.png)"></div>';
 		$this->write( 'index.html', $html );
 
-		$this->assertSame( $html, $this->serve( 'index.html' ) );
+		$output = $this->serve( 'index.html' );
+		$this->assertStringStartsWith( '<script', $output );
+		$this->assertStringEndsWith( $html, $output );
 	}
 
 	/**

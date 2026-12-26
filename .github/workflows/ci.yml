@@ -68,7 +68,7 @@ jobs:
       # === CACHING ===
       - name: Get Composer cache directory
         id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
       - name: Cache Composer dependencies
         uses: actions/cache@v6
@@ -140,6 +140,9 @@ jobs:
           echo "PHPCS checked ${checked} file(s) in the nested checkout"
           test "${checked}" -gt 0
 
+      - name: Verify the shared eXeLearning external media bundle
+        run: make verify-player
+
       # === JS UNIT TESTS (no WordPress runtime needed; fail fast before wp-env) ===
       - name: Run JavaScript unit tests
         run: npm run test:js
@@ -171,33 +174,33 @@ jobs:
         run: |
           if [ -f artifacts/coverage/coverage.txt ]; then
             COVERAGE=$(grep -oP 'Lines:\s+\K[\d.]+(?=%)' artifacts/coverage/coverage.txt | head -1 || echo "0")
-            echo "percentage=${COVERAGE}" >> $GITHUB_OUTPUT
+            echo "percentage=${COVERAGE}" >> "$GITHUB_OUTPUT"
             # Determine badge color based on coverage
             if (( $(echo "$COVERAGE >= 80" | bc -l) )); then
-              echo "color=brightgreen" >> $GITHUB_OUTPUT
+              echo "color=brightgreen" >> "$GITHUB_OUTPUT"
             elif (( $(echo "$COVERAGE >= 60" | bc -l) )); then
-              echo "color=yellow" >> $GITHUB_OUTPUT
+              echo "color=yellow" >> "$GITHUB_OUTPUT"
             elif (( $(echo "$COVERAGE >= 40" | bc -l) )); then
-              echo "color=orange" >> $GITHUB_OUTPUT
+              echo "color=orange" >> "$GITHUB_OUTPUT"
             else
-              echo "color=red" >> $GITHUB_OUTPUT
+              echo "color=red" >> "$GITHUB_OUTPUT"
             fi
           else
-            echo "percentage=0" >> $GITHUB_OUTPUT
-            echo "color=red" >> $GITHUB_OUTPUT
+            echo "percentage=0" >> "$GITHUB_OUTPUT"
+            echo "color=red" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Add coverage to job summary
         if: always()
         run: |
-          echo "## 📊 Code Coverage" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## 📊 Code Coverage" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
           if [ -f artifacts/coverage/coverage.txt ]; then
-            echo '```' >> $GITHUB_STEP_SUMMARY
-            grep -E "^\s*(Lines|Functions|Classes|Methods):" artifacts/coverage/coverage.txt >> $GITHUB_STEP_SUMMARY || echo "No coverage data"
-            echo '```' >> $GITHUB_STEP_SUMMARY
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E "^\s*(Lines|Functions|Classes|Methods):" artifacts/coverage/coverage.txt >> "$GITHUB_STEP_SUMMARY" || echo "No coverage data"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "⚠️ Coverage report not generated" >> $GITHUB_STEP_SUMMARY
+            echo "⚠️ Coverage report not generated" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Run E2E tests

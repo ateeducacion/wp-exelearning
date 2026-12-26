@@ -177,6 +177,14 @@ class EditorBootstrapPageTest extends WP_UnitTestCase {
 		$this->assertFalse( $this->editor->build_bootstrap_page( $this->make_elpx() ) );
 	}
 
+	/** An old editor must never receive an attachment or the WordPress nonce. */
+	public function test_no_page_is_built_with_a_legacy_editor() {
+		ExeLearning_Bundle_Fixture::delete( 'app/preview.html' );
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+
+		$this->assertFalse( $this->editor->build_bootstrap_page( $this->make_elpx() ) );
+	}
+
 	/**
 	 * That refusal points at the settings screen, which is where the missing
 	 * bundle is explained.
@@ -190,14 +198,21 @@ class EditorBootstrapPageTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The editor is told which attachment it is editing and where to save it.
+	 * The editor gets the project and save URL. Previews stay in the browser.
+	 *
+	 * @dataProvider permalink_structures
+	 *
+	 * @param string $structure WordPress permalink structure.
 	 */
-	public function test_the_page_tells_the_editor_how_to_reach_wordpress() {
+	public function test_the_page_tells_the_editor_how_to_reach_wordpress( $structure ) {
+		update_option( 'permalink_structure', $structure );
 		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
 		$attachment_id = $this->make_elpx();
 
 		$html = $this->editor->build_bootstrap_page( $attachment_id );
 
+		$this->assertStringNotContainsString( 'previewSnapshot', $html );
+		$this->assertStringNotContainsString( 'preview-session', $html );
 		$this->assertSame( 'WordPress', $this->config_value( $html, 'mode' ) );
 		$this->assertSame( $attachment_id, $this->config_value( $html, 'attachmentId' ) );
 		$this->assertSame( rest_url( 'exelearning/v1' ), $this->config_value( $html, 'restUrl' ) );
@@ -205,6 +220,18 @@ class EditorBootstrapPageTest extends WP_UnitTestCase {
 		$this->assertSame(
 			wp_get_attachment_url( $attachment_id ),
 			$this->config_value( $html, 'elpUrl' )
+		);
+	}
+
+	/**
+	 * Plain and pretty permalink structures exercise both forms of the REST URL.
+	 *
+	 * @return array[]
+	 */
+	public static function permalink_structures() {
+		return array(
+			'plain'  => array( '' ),
+			'pretty' => array( '/%postname%/' ),
 		);
 	}
 
@@ -318,6 +345,7 @@ class EditorBootstrapPageTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'https://example.org/theme.', $html );
 		// The config is printed inline before the bridge that reads it, and the
 		// editor's bridge was never deferred.
+		$this->assertStringNotContainsString( 'usePackageTheme: true', $html );
 		$this->assertStringContainsString( 'exelearning-editor-bridge-js-before', $html );
 		$this->assertLessThan( strpos( $html, 'wp-exe-bridge.js' ), strpos( $html, 'window.__WP_EXE_CONFIG__' ) );
 		$this->assertDoesNotMatchRegularExpression( '#<script(?=[^>]*\sdefer)[^>]*wp-exe-bridge\.js#', $html );

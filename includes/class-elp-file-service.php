@@ -343,7 +343,7 @@ class ExeLearning_Elp_File_Service {
 				continue;
 			}
 			$name   = (string) $stat['name'];
-			$result = $this->extract_entry( $zip, $i, $name, $dest_real );
+			$result = $this->extract_entry( $zip, $i, $name, $dest_real, (int) $stat['size'] );
 			if ( is_wp_error( $result ) ) {
 				return $result;
 			}
@@ -359,9 +359,10 @@ class ExeLearning_Elp_File_Service {
 	 * @param int        $index     Entry index.
 	 * @param string     $name      Raw entry name (trailing slash marks a directory).
 	 * @param string     $dest_real Normalized destination root (no trailing slash).
+	 * @param int        $size      Validated uncompressed size.
 	 * @return true|WP_Error
 	 */
-	private function extract_entry( $zip, $index, $name, $dest_real ) {
+	private function extract_entry( $zip, $index, $name, $dest_real, $size ) {
 		$target = wp_normalize_path( $dest_real . '/' . ltrim( $name, '/' ) );
 
 		// Defense in depth: the resolved target must stay inside the destination.
@@ -380,13 +381,23 @@ class ExeLearning_Elp_File_Service {
 			return new WP_Error( 'elp_mkdir_failed', 'Failed to create a directory from the archive.' );
 		}
 
-		$contents = $zip->getFromIndex( $index );
-		if ( false === $contents ) {
+		// Copy from the ZIP stream so a video can exceed PHP's memory limit.
+		// PHP 8.0 and 8.1 only support opening a stream by name.
+		$stream = method_exists( $zip, 'getStreamIndex' ) ? $zip->getStreamIndex( $index ) : $zip->getStream( $name );
+		if ( false === $stream ) {
 			return new WP_Error( 'elp_read_failed', 'Failed to read a file from the archive.' );
 		}
-
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Direct write of validated, in-bounds extraction target.
-		if ( false === file_put_contents( $target, $contents ) ) {
+		// phpcs:disable WordPress.WP.AlternativeFunctions -- Local streams: a validated target and a ZipArchive entry.
+		$written = false;
+		$output  = fopen( $target, 'wb' );
+		if ( $output ) {
+			// An entry can hold more than it declares. One extra byte is enough to notice.
+			$written = stream_copy_to_stream( $stream, $output, min( $size, PHP_INT_MAX - 1 ) + 1 );
+			fclose( $output );
+		}
+		fclose( $stream );
+		// phpcs:enable WordPress.WP.AlternativeFunctions
+		if ( $written !== $size ) {
 			return new WP_Error( 'elp_write_failed', 'Failed to write an extracted file.' );
 		}
 

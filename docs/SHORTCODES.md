@@ -18,8 +18,9 @@ Library, e.g. in the URL `…/upload.php?item=123`).
 ## How it renders
 
 - If the attachment has been extracted and contains a previewable `index.html`,
-  the shortcode renders a sandboxed, same-origin `<iframe>` served through the
-  plugin's secure content proxy.
+  the shortcode renders an opaque, sandboxed `<iframe>` through the content proxy.
+  Theme and author scripts run inside it. The [player](preview-serving-contract.md)
+  handles supported external videos in place after a click.
 - If the attachment is a source file without a preview, the shortcode renders a
   download notice instead.
 - An invalid or missing ID renders an inline error message.
@@ -107,6 +108,7 @@ Enable it with `fullscreen="1"` (or `true`/`yes`/`on`); `fullscreen="0"` (or
 [exelearning id="123" fullscreen="1"]
 ```
 
+Fullscreen includes both the package and its active inline player.
 The Download and Fullscreen controls share the toolbar button styling, expose
 accessible names (`aria-label`), and mark their icons as decorative
 (`aria-hidden`).

@@ -62,23 +62,29 @@ class EditorBundleTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A complete bundle (index.html plus an asset directory) is detected.
+	 * A bundle with both the editor and its detached viewer is detected.
 	 */
 	public function test_valid_bundle_is_available() {
-		$this->make_bundle( array( 'app' ) );
+		$this->make_bundle();
 
 		$this->assertTrue( ExeLearning_Editor_Bundle_Fixture::is_available() );
 	}
 
-	/**
-	 * Any one of the expected asset directories satisfies the check.
-	 */
-	public function test_each_asset_directory_satisfies_validation() {
-		foreach ( ExeLearning_Editor_Bundle::ASSET_DIRS as $dir ) {
-			$this->recursive_delete( $this->fixture_dir . '/dist' );
-			$this->make_bundle( array( $dir ) );
-			$this->assertTrue( ExeLearning_Editor_Bundle_Fixture::is_available(), "Bundle with only {$dir}/ should be valid." );
-		}
+	/** A legacy build with an index and assets cannot provide isolated previews. */
+	public function test_editor_without_an_isolated_viewer_is_unavailable() {
+		$this->make_bundle();
+		wp_delete_file( $this->fixture_dir . '/dist/static/app/preview.html' );
+
+		$this->assertFalse( ExeLearning_Editor_Bundle_Fixture::is_available() );
+	}
+
+	/** A truncated viewer cannot host an isolated preview. */
+	public function test_empty_viewer_is_unavailable() {
+		$this->make_bundle();
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		file_put_contents( $this->fixture_dir . '/dist/static/app/preview.html', '' );
+
+		$this->assertFalse( ExeLearning_Editor_Bundle_Fixture::is_available() );
 	}
 
 	/**
@@ -92,7 +98,8 @@ class EditorBundleTest extends WP_UnitTestCase {
 	 * An index.html without any expected asset directory is rejected.
 	 */
 	public function test_invalid_bundle_without_asset_dirs_is_rejected() {
-		$this->make_bundle( array() );
+		$this->make_bundle();
+		$this->recursive_delete( $this->fixture_dir . '/dist/static/app' );
 
 		$this->assertFalse( ExeLearning_Editor_Bundle_Fixture::is_available() );
 	}
@@ -101,7 +108,8 @@ class EditorBundleTest extends WP_UnitTestCase {
 	 * Asset directories without index.html are rejected.
 	 */
 	public function test_bundle_without_index_is_rejected() {
-		wp_mkdir_p( $this->fixture_dir . '/dist/static/app' );
+		$this->make_bundle();
+		wp_delete_file( $this->fixture_dir . '/dist/static/index.html' );
 
 		$this->assertFalse( ExeLearning_Editor_Bundle_Fixture::is_available() );
 	}
@@ -124,7 +132,7 @@ class EditorBundleTest extends WP_UnitTestCase {
 	 * @see ExeLearning_Bundle_Fixture
 	 */
 	public function test_the_path_override_moves_the_whole_bundle() {
-		$this->make_bundle( array( 'app' ) );
+		$this->make_bundle();
 
 		ExeLearning_Editor_Bundle::set_path_override( $this->fixture_dir );
 
@@ -159,18 +167,13 @@ class EditorBundleTest extends WP_UnitTestCase {
 		$this->assertFalse( ExeLearning_Editor_Bundle::is_available() );
 	}
 
-	/**
-	 * Create a fixture bundle under dist/static/.
-	 *
-	 * @param string[] $asset_dirs Asset directories to create.
-	 */
-	private function make_bundle( array $asset_dirs ) {
+	/** Create both entry points under dist/static/. */
+	private function make_bundle() {
 		$static = $this->fixture_dir . '/dist/static';
-		wp_mkdir_p( $static );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		file_put_contents( $static . '/index.html', '<html></html>' );
-		foreach ( $asset_dirs as $dir ) {
-			wp_mkdir_p( $static . '/' . $dir );
+		wp_mkdir_p( $static . '/app' );
+		foreach ( array( 'index.html', 'app/preview.html' ) as $file ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			file_put_contents( $static . '/' . $file, '<html></html>' );
 		}
 	}
 

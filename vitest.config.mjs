@@ -40,6 +40,8 @@ export default defineConfig( {
 			// and are covered by the E2E suite instead, and hiding them would
 			// report a prettier number rather than a true one.
 			include: [ 'assets/js/**/*.js' ],
+			// Built and tested in eXeLearning core. CI verifies the exact vendor bytes.
+			exclude: [ 'assets/js/exe_external_media/**' ],
 		},
 	},
 } );

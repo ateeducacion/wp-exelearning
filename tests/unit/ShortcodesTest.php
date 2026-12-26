@@ -221,9 +221,9 @@ class ShortcodesTest extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'sandbox=', $result );
 		$this->assertStringContainsString( 'allow-scripts', $result );
-		// allow-same-origin is required for the eXeLearning viewer (a same-origin
-		// app) to render inside the iframe.
-		$this->assertStringContainsString( 'allow-same-origin', $result );
+		$this->assertStringNotContainsString( 'allow-same-origin', $result );
+		$this->assertStringNotContainsString( 'allow-popups-to-escape-sandbox', $result );
+		$this->assertStringContainsString( 'data-exe-player', $result );
 		// allow-modals is intentionally NOT granted so the preview cannot raise
 		// "Leave site?" dialogs.
 		$this->assertStringNotContainsString( 'allow-modals', $result );
@@ -241,6 +241,22 @@ class ShortcodesTest extends WP_UnitTestCase {
 		$result = $this->shortcodes->display_exelearning( array( 'id' => $attachment_id ) );
 
 		$this->assertStringContainsString( 'referrerpolicy="no-referrer"', $result );
+	}
+
+	/**
+	 * Test the package frame lets its opaque document use fullscreen.
+	 */
+	public function test_iframe_delegates_fullscreen_to_an_opaque_document() {
+		$attachment_id = $this->factory->attachment->create();
+		$hash          = str_repeat( 'c', 40 );
+		update_post_meta( $attachment_id, '_exelearning_extracted', $hash );
+		update_post_meta( $attachment_id, '_exelearning_has_preview', '1' );
+
+		$result = $this->shortcodes->display_exelearning( array( 'id' => $attachment_id ) );
+
+		// A bare `fullscreen` names the origin of the frame's address, which the sandboxed package never has.
+		$this->assertStringContainsString( 'allow="fullscreen *"', $result );
+		$this->assertStringNotContainsString( 'allow="fullscreen"', $result );
 	}
 
 	/**
@@ -353,9 +369,9 @@ class ShortcodesTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test iframe has allow-popups in sandbox.
+	 * Package scripts cannot open windows directly.
 	 */
-	public function test_iframe_sandbox_allows_popups() {
+	public function test_iframe_sandbox_blocks_popups() {
 		$attachment_id = $this->factory->attachment->create();
 		$hash          = str_repeat( 'a', 40 );
 		update_post_meta( $attachment_id, '_exelearning_extracted', $hash );
@@ -363,7 +379,7 @@ class ShortcodesTest extends WP_UnitTestCase {
 
 		$result = $this->shortcodes->display_exelearning( array( 'id' => $attachment_id ) );
 
-		$this->assertStringContainsString( 'allow-popups', $result );
+		$this->assertStringNotContainsString( 'allow-popups', $result );
 	}
 
 	/**
@@ -377,7 +393,7 @@ class ShortcodesTest extends WP_UnitTestCase {
 
 		$result = $this->shortcodes->display_exelearning( array( 'id' => $attachment_id ) );
 
-		$this->assertStringContainsString( 'sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"', $result );
+		$this->assertStringContainsString( 'sandbox="allow-scripts allow-forms allow-downloads"', $result );
 	}
 
 	/**

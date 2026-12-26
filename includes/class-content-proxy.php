@@ -22,6 +22,18 @@ if ( ! defined( 'WPINC' ) ) {
  */
 class ExeLearning_Content_Proxy {
 
+	/** Keep scripts, forms and downloads inside an opaque origin, including on direct visits. */
+	const SANDBOX = 'allow-scripts allow-forms allow-downloads';
+
+	/**
+	 * Lets a package put one of its own elements in fullscreen. The wildcard is needed because a
+	 * bare `fullscreen` names the origin of the frame's address, which a sandboxed document never has.
+	 */
+	const ALLOW = 'fullscreen *';
+
+	/** Script-capable image and data files have no need for package scripts. */
+	private const DATA_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; sandbox";
+
 	/**
 	 * Option name for the optional asset-proxy mode (issue #53).
 	 *
@@ -38,9 +50,11 @@ class ExeLearning_Content_Proxy {
 	 *
 	 * @var array
 	 */
-	private $mime_types = array(
+	private static $mime_types = array(
 		'html'  => 'text/html',
 		'htm'   => 'text/html',
+		'xhtml' => 'application/xhtml+xml',
+		'vtt'   => 'text/vtt',
 		'css'   => 'text/css',
 		'js'    => 'application/javascript',
 		'mjs'   => 'application/javascript',
@@ -304,6 +318,17 @@ class ExeLearning_Content_Proxy {
 	}
 
 	/**
+	 * Resolve a package path using the same MIME allowlist for delivery and link rewriting.
+	 *
+	 * @param string $path Package path.
+	 * @return string
+	 */
+	public static function mime_for( $path ) {
+		$extension = strtolower( pathinfo( $path, PATHINFO_EXTENSION ) );
+		return self::$mime_types[ $extension ] ?? 'application/octet-stream';
+	}
+
+	/**
 	 * Serve the file with appropriate headers and content processing.
 	 *
 	 * @param string $full_path Full path to the file.
@@ -312,7 +337,7 @@ class ExeLearning_Content_Proxy {
 	 */
 	private function serve_file( $full_path, $file, $hash ) {
 		$extension = strtolower( pathinfo( $file, PATHINFO_EXTENSION ) );
-		$mime_type = isset( $this->mime_types[ $extension ] ) ? $this->mime_types[ $extension ] : 'application/octet-stream';
+		$mime_type = self::mime_for( $file );
 
 		// For HTML files, rewrite relative URLs to absolute proxy URLs.
 		if ( 'html' === $extension || 'htm' === $extension ) {
@@ -326,12 +351,10 @@ class ExeLearning_Content_Proxy {
 			return;
 		}
 
-		// For non-HTML/CSS files, serve directly.
-		$file_size = filesize( $full_path );
-		$this->send_headers( $mime_type, $file_size );
-
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- Direct output needed for streaming file content.
-		readfile( $full_path );
+		$this->send_headers( $mime_type, null );
+		$size = (int) filesize( $full_path );
+		$etag = hash( 'sha256', $hash . '|' . $file . '|' . $size . '|' . filemtime( $full_path ) );
+		ExeLearning_Asset_Response::send( $full_path, $size, $etag );
 	}
 
 	/**
@@ -356,10 +379,21 @@ class ExeLearning_Content_Proxy {
 		// in all environments (e.g. WordPress Playground with Service Workers).
 		$html = ( new ExeLearning_Content_Url_Rewriter() )->rewrite_relative_urls( $html, $hash, $file_path );
 
-		// Send headers with the new content length.
-		$this->send_headers( $mime_type, strlen( $html ) );
+		// Install the in-memory storage and media bridge before the first package script.
+		$child = wp_get_script_tag(
+			array(
+				'src' => self::on_content_origin( plugins_url( 'assets/js/exe_external_media/exe-external-media-child.min.js', EXELEARNING_PLUGIN_FILE ) ) . '?ver=' . EXELEARNING_VERSION,
+			)
+		);
+		if ( preg_match( '/<head\b[^>]*>/i', $html, $head, PREG_OFFSET_CAPTURE ) ) {
+			$offset = $head[0][1] + strlen( $head[0][0] );
+			$html   = substr_replace( $html, $child, $offset, 0 );
+		} else {
+			$html = $child . $html;
+		}
+		$this->send_headers( $mime_type, strlen( $html ), $hash, $file_path );
 
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML content from trusted ELP files.
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Untrusted package HTML is delivered under the sandbox response policy.
 		echo $html;
 	}
 
@@ -386,7 +420,7 @@ class ExeLearning_Content_Proxy {
 		// Send headers with the new content length.
 		$this->send_headers( $mime_type, strlen( $css ) );
 
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS content from trusted ELP files.
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Untrusted stylesheet served as text/css with nosniff.
 		echo $css;
 	}
 
@@ -435,13 +469,21 @@ class ExeLearning_Content_Proxy {
 	 * Build the Content-Security-Policy for a package HTML document.
 	 *
 	 * @param string $frame_ancestors Source list for the frame-ancestors directive.
+	 * @param string $package_url     Package directory on the serving origin.
 	 * @return string Policy value.
 	 */
-	private static function html_content_security_policy( $frame_ancestors ) {
+	private static function html_content_security_policy( $frame_ancestors, $package_url ) {
+		$connect = "connect-src 'self'";
+		// WebKit needs an explicit path in opaque frames. A query-based REST root would grant the whole site.
+		if ( preg_match( '#\Ahttps?://[a-z0-9.-]+(?::[0-9]+)?/(?:[\w-]+/)*exelearning/v1/content/[a-f0-9]{40}/\z#i', $package_url ) ) {
+			$connect .= ' ' . $package_url;
+		}
 		return implode(
 			'; ',
 			array(
+				'sandbox ' . self::SANDBOX,
 				"default-src 'self'",
+				"object-src 'none'",
 				"script-src 'self' 'unsafe-inline' 'unsafe-eval' " . implode( ' ', self::SCRIPT_ORIGINS ),
 				// The package's download-source-file button rebuilds the .elpx
 				// with fflate, which compresses in blob: workers. Scripts here
@@ -452,25 +494,29 @@ class ExeLearning_Content_Proxy {
 				"img-src 'self' data: blob: https:",
 				"media-src 'self' data: blob: https:",
 				"font-src 'self' data:",
-				"connect-src 'self'",
-				"frame-src 'self' https:",
-				'frame-ancestors ' . $frame_ancestors,
+				$connect,
+				// Only the trusted viewer frames the provider after a click.
+				"frame-src 'self'",
 				"form-action 'self'",
 				"base-uri 'self'",
 			)
-		);
+		) . ( '' === $frame_ancestors ? '' : '; frame-ancestors ' . $frame_ancestors );
 	}
 
 	/**
 	 * Send HTTP headers for the response.
 	 *
-	 * @param string $mime_type Content MIME type.
-	 * @param int    $file_size File size in bytes.
+	 * @param string   $mime_type Content MIME type.
+	 * @param int|null $file_size Rewritten size, or null for a streamed response.
+	 * @param string   $hash      Validated extraction hash for HTML documents.
+	 * @param string   $file_path Validated HTML path inside the package.
 	 */
-	private function send_headers( $mime_type, $file_size ) {
+	private function send_headers( $mime_type, $file_size, $hash = '', $file_path = '' ) {
 		// Content headers.
 		header( 'Content-Type: ' . $mime_type );
-		header( 'Content-Length: ' . $file_size );
+		if ( null !== $file_size ) {
+			header( 'Content-Length: ' . $file_size );
+		}
 
 		// When an isolated content origin is configured, the package is framed
 		// cross-origin by wp-admin, so SAMEORIGIN framing rules would block it;
@@ -479,12 +525,20 @@ class ExeLearning_Content_Proxy {
 		$site_origin     = self::site_origin();
 		$frame_ancestors = '' !== $content_origin ? "'self' " . $site_origin : "'self'";
 
-		// Security headers.
-		if ( '' === $content_origin ) {
+		// Only HTML resources can have the opaque course itself as their parent.
+		if ( 0 === strpos( $file_path, 'content/resources/' ) ) {
+			$frame_ancestors = '';
+		}
+		if ( '' === $content_origin && '' !== $frame_ancestors ) {
 			header( 'X-Frame-Options: SAMEORIGIN' );
 		}
 		header( 'X-Content-Type-Options: nosniff' );
-		header( 'Referrer-Policy: same-origin' );
+		header( 'Referrer-Policy: no-referrer' );
+		// These public package files can be fetched from an opaque document. Never
+		// expose WordPress credentials or an authenticated REST response.
+		header_remove( 'Access-Control-Allow-Credentials' );
+		header_remove( 'X-WP-Nonce' );
+		header( 'Access-Control-Allow-Origin: *' );
 		header( 'Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()' );
 
 		// CSP. HTML is the eXeLearning package's own (interactive) document, so it
@@ -493,9 +547,13 @@ class ExeLearning_Content_Proxy {
 		// an <svg><script> that runs in the WordPress origin when opened as a
 		// top-level document. They get a locked-down, script-free policy.
 		if ( false !== strpos( $mime_type, 'svg' ) || false !== strpos( $mime_type, 'xml' ) ) {
-			header( "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; sandbox" );
+			header( 'Content-Security-Policy: ' . self::DATA_CSP );
+		} elseif ( 'application/pdf' === $mime_type ) {
+			header( 'Content-Security-Policy: sandbox' );
 		} elseif ( false !== strpos( $mime_type, 'text/html' ) ) {
-			$csp = self::html_content_security_policy( $frame_ancestors );
+			$path   = wp_parse_url( self::get_proxy_url( $hash, '' ), PHP_URL_PATH );
+			$origin = '' !== $content_origin ? $content_origin : $site_origin;
+			$csp    = self::html_content_security_policy( $frame_ancestors, $origin . $path );
 			header( 'Content-Security-Policy: ' . $csp );
 		}
 
@@ -563,15 +621,10 @@ class ExeLearning_Content_Proxy {
 	/**
 	 * Optional isolated origin for serving untrusted package content.
 	 *
-	 * By default content is served from the WordPress site origin, which means a
-	 * malicious .elpx's inline JS (rendered in a `allow-same-origin` iframe) runs
-	 * in the WordPress origin. To fully isolate it, point a SEPARATE host
-	 * (e.g. a sandbox subdomain) at this same WordPress install and return its
-	 * scheme://host from the `exelearning_content_origin` filter: the content
-	 * then renders same-origin to that sandbox host but cross-origin to wp-admin,
-	 * so it can no longer reach the admin DOM or credentialed same-origin requests.
+	 * A package is sandboxed on every origin. Sites can add an independent
+	 * host with the same proxy, plugin files and uploads for defence in depth.
 	 *
-	 * @return string Origin like "https://sandbox.example.com", or '' for the default.
+	 * @return string
 	 */
 	public static function content_origin() {
 		$origin = (string) apply_filters( 'exelearning_content_origin', '' );

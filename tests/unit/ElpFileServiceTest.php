@@ -19,6 +19,88 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 	 */
 	private $service;
 
+	/** @var string Directory holding temporary streaming fixtures. */
+	private $stream_dir;
+
+	/** Remove the archive and all extracted files even after a failed assertion. */
+	public function tear_down() {
+		if ( $this->stream_dir ) {
+			ExeLearning_Filesystem::recursive_delete( $this->stream_dir );
+		}
+		parent::tear_down();
+	}
+
+	/** Stream a compressed asset larger than the allowed increase in PHP memory. */
+	public function test_extract_streams_large_entries() {
+		$this->stream_dir = trailingslashit( get_temp_dir() ) . 'exe-stream-' . wp_generate_uuid4();
+		wp_mkdir_p( $this->stream_dir );
+		$source = $this->stream_dir . '/video.mp4';
+		$target = $this->stream_dir . '/out/';
+		$path   = $this->stream_dir . '/test.elpx';
+		for ( $i = 0; $i < 16; ++$i ) {
+			file_put_contents( $source, str_repeat( chr( $i ), MB_IN_BYTES ), FILE_APPEND );
+		}
+		$zip = new ZipArchive();
+		$this->assertTrue( $zip->open( $path, ZipArchive::CREATE ) );
+		$zip->addFile( $source, 'media/video.mp4' );
+		$zip->addFromString( 'empty.txt', '' );
+		$zip->close();
+
+		$before = memory_get_peak_usage();
+		$this->assertTrue( $this->service->extract( $path, $target ) );
+		$this->assertLessThan( 8 * MB_IN_BYTES, memory_get_peak_usage() - $before );
+		$this->assertSame( hash_file( 'sha256', $source ), hash_file( 'sha256', $target . 'media/video.mp4' ) );
+		$this->assertSame( 0, filesize( $target . 'empty.txt' ) );
+	}
+
+	/** Copy no more than an entry declares: the size limit counts the declared sizes. */
+	public function test_extract_stops_at_the_size_an_entry_declares() {
+		$this->stream_dir = trailingslashit( get_temp_dir() ) . 'exe-stream-' . wp_generate_uuid4();
+		wp_mkdir_p( $this->stream_dir );
+		$path = $this->stream_dir . '/test.elpx';
+		$size = 1234567;
+		$zip  = new ZipArchive();
+		$this->assertTrue( $zip->open( $path, ZipArchive::CREATE ) );
+		$zip->addFromString( 'video.mp4', str_repeat( 'a', $size ) );
+		$zip->close();
+		// Declare 10 bytes in both headers.
+		file_put_contents( $path, str_replace( pack( 'V', $size ), pack( 'V', 10 ), file_get_contents( $path ) ) );
+
+		$result = $this->service->extract( $path, $this->stream_dir . '/out/' );
+
+		$this->assertInstanceOf( 'WP_Error', $result );
+		$this->assertSame( 'elp_write_failed', $result->get_error_code() );
+		$this->assertLessThanOrEqual( 11, filesize( $this->stream_dir . '/out/video.mp4' ) );
+	}
+
+	/** Sizes that only a crafted entry declares, on a site that has lifted the limit. */
+	public function provide_crafted_sizes() {
+		return array(
+			// It would offset the size of the other entries.
+			'negative' => array( 'a/', -1, 'elp_too_large' ),
+			'largest'  => array( 'ab', PHP_INT_MAX, 'elp_write_failed' ),
+		);
+	}
+
+	/** @dataProvider provide_crafted_sizes */
+	public function test_extract_refuses_crafted_sizes( $name, $size, $error ) {
+		$this->stream_dir = trailingslashit( get_temp_dir() ) . 'exe-stream-' . wp_generate_uuid4();
+		wp_mkdir_p( $this->stream_dir );
+		$path   = $this->stream_dir . '/test.elpx';
+		$extra  = pack( 'vvPP', 1, 16, $size, 2 ); // ZIP64 field: declared size and packed size.
+		$header = pack( 'vvvvvVVVvv', 45, 0, 8, 0, 33, 0, 0xFFFFFFFF, 0xFFFFFFFF, 2, strlen( $extra ) );
+		$entry  = "PK\x03\x04" . $header . $name . $extra . gzdeflate( '' );
+		$index  = "PK\x01\x02" . pack( 'v', 45 ) . $header . pack( 'vvvVV', 0, 0, 0, 0, 0 ) . $name . $extra;
+		$end    = "PK\x05\x06" . pack( 'vvvvVVv', 0, 0, 1, 1, strlen( $index ), strlen( $entry ), 0 );
+		file_put_contents( $path, $entry . $index . $end );
+		add_filter( 'exelearning_max_extract_bytes', fn() => PHP_INT_MAX );
+
+		$result = $this->service->extract( $path, $this->stream_dir . '/out/' );
+
+		$this->assertInstanceOf( 'WP_Error', $result );
+		$this->assertSame( $error, $result->get_error_code() );
+	}
+
 	/**
 	 * Test fixture path for v3 ELP.
 	 *
@@ -675,7 +757,7 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 		$method = new ReflectionMethod( ExeLearning_Elp_File_Service::class, 'extract_entry' );
 		$method->setAccessible( true );
 
-		$result = $method->invoke( $this->service, new ZipArchive(), 0, 'media/', $destination );
+		$result = $method->invoke( $this->service, new ZipArchive(), 0, 'media/', $destination, 0 );
 
 		$this->assertTrue( $result );
 		$this->assertDirectoryExists( $destination . '/media' );

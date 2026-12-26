@@ -99,6 +99,7 @@ function clickEditButton() {
  * next test starts from a clean environment.
  */
 function cleanupEditor() {
+	clearTimeout( window.ExeLearningEditor?.exportTimer );
 	// jQuery keeps one native listener per event type on document, so a handler bound by
 	// the previous copy of the script would still fire during the next test.
 	$( document ).off();
@@ -189,7 +190,7 @@ describe( 'exelearning-editor: the meta box "Edit in eXeLearning" button', () =>
 		editor.handleMessage = ( event ) => handled.push( event.data );
 
 		cleanupEditor();
-		window.dispatchEvent( new window.MessageEvent( 'message', { data: { type: 'DOCUMENT_CHANGED' } } ) );
+		window.dispatchEvent( new window.MessageEvent( 'message', { data: { type: 'EXELEARNING_EVENT', event: 'PROJECT_DIRTY' } } ) );
 
 		expect( handled ).toEqual( [] );
 	} );
@@ -279,11 +280,14 @@ describe( 'exelearning-editor: the saving overlay', () => {
 		const modal = document.getElementById( 'exelearning-loading-modal' );
 		expect( modal.classList.contains( 'is-visible' ) ).toBe( true );
 		expect( document.getElementById( 'exelearning-editor-save' ).disabled ).toBe( true );
+		expect( editor.iframe[ 0 ].inert ).toBe( true );
+		expect( document.activeElement ).toBe( modal );
 
 		editor.setSavingState( false );
 
 		expect( modal.classList.contains( 'is-visible' ) ).toBe( false );
 		expect( document.getElementById( 'exelearning-editor-save' ).disabled ).toBe( false );
+		expect( editor.iframe[ 0 ].inert ).toBe( false );
 	} );
 
 	it( 'shows the reason when a save fails, and can be dismissed', async () => {
@@ -356,55 +360,18 @@ describe( 'exelearning-editor: opening a file', () => {
 		expect( document.body.classList.contains( 'exelearning-editor-open' ) ).toBe( false );
 	} );
 
-	it( 'points the iframe at the file the editor should import', async () => {
+	it( 'lets the authenticated bootstrap resolve the attachment once', async () => {
 		const editor = await loadEditorOn( MODAL_MARKUP );
-		const requests = [];
-		window.fetch = ( url, options ) => {
-			requests.push( { url, options } );
-			return Promise.resolve( {
-				ok: true,
-				json: () => Promise.resolve( { url: 'https://files.test/my project.elpx' } ),
-			} );
-		};
-
+		const fetch = vi.spyOn( window, 'fetch' );
 		editor.open( 42 );
-
 		expect( editor.isOpen ).toBe( true );
 		expect( document.body.classList.contains( 'exelearning-editor-open' ) ).toBe( true );
 		expect( document.getElementById( 'exelearning-editor-save' ).disabled ).toBe( true );
-
-		await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
-
-		expect( requests[ 0 ].url ).toBe( '/wp-json/exelearning/v1/elp-data/42' );
-		expect( requests[ 0 ].options.headers[ 'X-WP-Nonce' ] ).toBe( 'rest-nonce' );
-
 		const src = editor.iframe.attr( 'src' );
 		expect( src ).toContain( 'attachment_id=42' );
 		expect( src ).toContain( '_wpnonce=editor-nonce' );
-		expect( src ).toContain( 'import=' + encodeURIComponent( 'https://files.test/my project.elpx' ) );
-	} );
-
-	it( 'still opens the editor when the file URL cannot be resolved', async () => {
-		// A failed lookup must not cost the user the editor: it opens empty rather than
-		// not at all.
-		const editor = await loadEditorOn( MODAL_MARKUP );
-		window.fetch = () => Promise.reject( new Error( 'network down' ) );
-
-		editor.open( 42 );
-		await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
-
-		expect( editor.iframe.attr( 'src' ) ).toContain( 'attachment_id=42' );
-		expect( editor.iframe.attr( 'src' ) ).not.toContain( 'import=' );
-	} );
-
-	it( 'omits the import when the lookup answers without a URL', async () => {
-		const editor = await loadEditorOn( MODAL_MARKUP );
-		window.fetch = () => Promise.resolve( { ok: false, json: () => Promise.resolve( {} ) } );
-
-		editor.open( 42 );
-		await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
-
-		expect( editor.iframe.attr( 'src' ) ).not.toContain( 'import=' );
+		expect( src ).not.toContain( 'import=' );
+		expect( fetch ).not.toHaveBeenCalledWith( expect.stringContaining( '/elp-data/' ), expect.anything() );
 	} );
 
 	it( 'falls back to a separate window on a screen with no modal', async () => {
@@ -518,13 +485,31 @@ describe( 'exelearning-editor: the conversation with the editor', () => {
 		} );
 	} );
 
+	it.each( [
+		{ type: 'DOCUMENT_LOAD_ERROR' },
+		{ type: 'DOCUMENT_LOADED' },
+		{ type: 'DOCUMENT_LOADED', projectImported: false },
+		{ type: 'DOCUMENT_LOADED', projectImported: 'true' },
+	] )( 'rejects saving after an unconfirmed import ($type, $projectImported)', async data => {
+		const editor = await loadEditorOn( MODAL_MARKUP );
+		const posted = stubEditorWindow( editor );
+		await messageFromEditor( editor, { type: 'EXELEARNING_READY' } );
+		editor.requestSave();
+		await messageFromEditor( editor, data );
+		await messageFromEditor( editor, { type: 'request-save', source: 'wp-exe-editor' } );
+		expect( editor.saveBtn.prop( 'disabled' ) ).toBe( true );
+		expect( messagesOfType( posted, 'REQUEST_EXPORT' ) ).toHaveLength( 0 );
+		expect( document.querySelector( '.exelearning-loading-modal__error-text' ).textContent )
+			.toBe( 'Could not open the project. Saving is disabled.' );
+	} );
+
 	it( 'enables saving once a document is loaded', async () => {
 		const editor = await loadEditorOn( MODAL_MARKUP );
 		stubEditorWindow( editor );
 		editor.saveBtn.prop( 'disabled', true );
 		editor.hasUnsavedChanges = true;
 
-		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED' } );
+		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED', projectImported: true } );
 
 		expect( document.getElementById( 'exelearning-editor-save' ).disabled ).toBe( false );
 		expect( editor.hasUnsavedChanges ).toBe( false );
@@ -536,7 +521,7 @@ describe( 'exelearning-editor: the conversation with the editor', () => {
 		editor.isSaving = true;
 		editor.saveBtn.prop( 'disabled', true );
 
-		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED' } );
+		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED', projectImported: true } );
 
 		expect( document.getElementById( 'exelearning-editor-save' ).disabled ).toBe( true );
 	} );
@@ -545,7 +530,7 @@ describe( 'exelearning-editor: the conversation with the editor', () => {
 		const editor = await loadEditorOn( MODAL_MARKUP );
 		stubEditorWindow( editor );
 
-		await messageFromEditor( editor, { type: 'DOCUMENT_CHANGED' } );
+		await messageFromEditor( editor, { type: 'EXELEARNING_EVENT', event: 'PROJECT_DIRTY' } );
 
 		expect( editor.hasUnsavedChanges ).toBe( true );
 	} );
@@ -553,11 +538,12 @@ describe( 'exelearning-editor: the conversation with the editor', () => {
 	it( 'gives the save button back and says why when the editor reports a failure', async () => {
 		const editor = await loadEditorOn( MODAL_MARKUP );
 		stubEditorWindow( editor );
+		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED', projectImported: true } );
 		editor.setSavingState( true );
 		editor.exportRequestId = 'export-1';
 
 		await messageFromEditor( editor, {
-			type: 'WP_REQUEST_SAVE_ERROR',
+			type: 'REQUEST_EXPORT_ERROR',
 			requestId: 'export-1',
 			error: 'exporter blew up',
 		} );
@@ -578,7 +564,7 @@ describe( 'exelearning-editor: the conversation with the editor', () => {
 		editor.setSavingState( true );
 		editor.exportRequestId = 'export-2';
 
-		await messageFromEditor( editor, { type: 'WP_REQUEST_SAVE_ERROR', requestId: 'export-1' } );
+		await messageFromEditor( editor, { type: 'REQUEST_EXPORT_ERROR', requestId: 'export-1' } );
 
 		expect( editor.isSaving ).toBe( true );
 	} );
@@ -588,7 +574,7 @@ describe( 'exelearning-editor: the conversation with the editor', () => {
 		stubEditorWindow( editor );
 
 		await editor.handleMessage( {
-			data: { type: 'DOCUMENT_CHANGED' },
+			data: { type: 'EXELEARNING_EVENT', event: 'PROJECT_DIRTY' },
 			source: { postMessage: () => {} },
 			origin: window.location.origin,
 		} );
@@ -601,7 +587,7 @@ describe( 'exelearning-editor: the conversation with the editor', () => {
 		stubEditorWindow( editor );
 		editor.editorOrigin = 'https://editor.test';
 
-		await messageFromEditor( editor, { type: 'DOCUMENT_CHANGED' }, 'https://evil.test' );
+		await messageFromEditor( editor, { type: 'EXELEARNING_EVENT', event: 'PROJECT_DIRTY' }, 'https://evil.test' );
 
 		expect( editor.hasUnsavedChanges ).toBe( false );
 	} );
@@ -611,6 +597,7 @@ describe( 'exelearning-editor: the conversation with the editor', () => {
 		// relays through the parent window with a marker instead.
 		const editor = await loadEditorOn( MODAL_MARKUP );
 		const posted = stubEditorWindow( editor );
+		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED', projectImported: true } );
 
 		await editor.handleMessage( {
 			data: { source: 'wp-exe-editor', type: 'request-save' },
@@ -618,29 +605,32 @@ describe( 'exelearning-editor: the conversation with the editor', () => {
 			origin: window.location.origin,
 		} );
 
-		expect( messagesOfType( posted, 'WP_REQUEST_SAVE' ) ).toHaveLength( 1 );
+		expect( messagesOfType( posted, 'REQUEST_EXPORT' ) ).toHaveLength( 1 );
 	} );
 
 	it( 'ignores a save request relayed from another window or origin', async () => {
 		const editor = await loadEditorOn( MODAL_MARKUP );
 		const posted = stubEditorWindow( editor );
+		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED', projectImported: true } );
 		const data = { source: 'wp-exe-editor', type: 'request-save' };
 
 		await editor.handleMessage( { data, source: {}, origin: window.location.origin } );
 		await editor.handleMessage( { data, source: window, origin: 'https://evil.test' } );
 
-		expect( messagesOfType( posted, 'WP_REQUEST_SAVE' ) ).toHaveLength( 0 );
+		expect( messagesOfType( posted, 'REQUEST_EXPORT' ) ).toHaveLength( 0 );
 	} );
 
 	it( 'asks the editor for the file when the save button is pressed', async () => {
 		const editor = await loadEditorOn( MODAL_MARKUP );
 		const posted = stubEditorWindow( editor );
+		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED', projectImported: true } );
 
 		document.getElementById( 'exelearning-editor-save' ).click();
 
-		const requests = messagesOfType( posted, 'WP_REQUEST_SAVE' );
+		const requests = messagesOfType( posted, 'REQUEST_EXPORT' );
 		expect( requests ).toHaveLength( 1 );
 		expect( requests[ 0 ].requestId ).toBe( editor.exportRequestId );
+		expect( requests[ 0 ].data ).toEqual( { format: 'elpx' } );
 		expect( editor.isSaving ).toBe( true );
 	} );
 
@@ -648,10 +638,11 @@ describe( 'exelearning-editor: the conversation with the editor', () => {
 		const editor = await loadEditorOn( MODAL_MARKUP );
 		const posted = stubEditorWindow( editor );
 
+		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED', projectImported: true } );
 		editor.requestSave();
 		editor.requestSave();
 
-		expect( messagesOfType( posted, 'WP_REQUEST_SAVE' ) ).toHaveLength( 1 );
+		expect( messagesOfType( posted, 'REQUEST_EXPORT' ) ).toHaveLength( 1 );
 	} );
 } );
 
@@ -670,6 +661,83 @@ describe( 'exelearning-editor: writing the file back to WordPress', () => {
 		};
 		return calls;
 	}
+
+	it( 'unlocks a timed out export and ignores its bytes during a retry', async () => {
+		const editor = await loadEditorOn( MODAL_MARKUP );
+		stubEditorWindow( editor );
+		const calls = stubRestApi( { ok: false, status: 413, json: async () => ( {} ) } );
+		editor.isOpen = true;
+		exelearningEditorVars.i18n.exportTimeout = 'No upload started';
+		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED', projectImported: true, isDirty: true } );
+		vi.useFakeTimers();
+		try {
+			editor.requestSave();
+			const late = { type: 'EXPORT_FILE', requestId: editor.exportRequestId, bytes: new ArrayBuffer( 4 ) };
+			vi.advanceTimersByTime( 60000 );
+			expect( editor.iframe.prop( 'inert' ) ).toBe( false );
+			expect( editor.isOpen && editor.hasUnsavedChanges ).toBe( true );
+			expect( editor.saveBtn.prop( 'disabled' ) ).toBe( false );
+			expect( editor.loadingModal.text() ).toContain( 'No upload started' );
+			editor.requestSave();
+			await messageFromEditor( editor, late );
+			expect( calls ).toHaveLength( 0 );
+			await messageFromEditor( editor, { ...late, requestId: editor.exportRequestId } );
+			expect( calls ).toHaveLength( 1 );
+			expect( vi.getTimerCount() ).toBe( 0 );
+		} finally {
+			vi.useRealTimers();
+		}
+	} );
+
+	it( 'does not expire or repeat a slow write and distinguishes a lost response', async () => {
+		const editor = await loadEditorOn( MODAL_MARKUP );
+		const posted = stubEditorWindow( editor );
+		editor.isOpen = true;
+		exelearningEditorVars.i18n.saveUnknown = 'Check the file first';
+		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED', projectImported: true } );
+		let fail;
+		window.fetch = vi.fn( () => new Promise( ( resolve, reject ) => { fail = reject; } ) );
+		vi.useFakeTimers();
+		try {
+			editor.requestSave();
+			const write = messageFromEditor( editor, {
+				type: 'EXPORT_FILE', requestId: editor.exportRequestId, bytes: new ArrayBuffer( 4 ),
+			} );
+			vi.advanceTimersByTime( 120000 );
+			editor.requestSave();
+			expect( editor.isSaving ).toBe( true );
+			expect( messagesOfType( posted, 'REQUEST_EXPORT' ) ).toHaveLength( 1 );
+			fail( new TypeError( 'Network error' ) );
+			await write;
+			expect( window.fetch ).toHaveBeenCalledTimes( 1 );
+			expect( editor.isSaving ).toBe( false );
+			expect( editor.isOpen && editor.hasUnsavedChanges ).toBe( true );
+			expect( editor.loadingModal.text() ).toContain( 'Check the file first' );
+		} finally {
+			vi.useRealTimers();
+		}
+	} );
+
+	it( 'uploads a matching export only once and keeps unsaved changes on a failed upload', async () => {
+		const editor = await loadEditorOn( MODAL_MARKUP );
+		const posted = stubEditorWindow( editor );
+		editor.currentAttachmentId = 42;
+		const calls = stubRestApi( { ok: false, status: 413, json: async () => ( {} ) } );
+		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED', projectImported: true, isDirty: true } );
+		await messageFromEditor( editor, { source: 'wp-exe-editor', type: 'request-save' } );
+		const [ request ] = messagesOfType( posted, 'REQUEST_EXPORT' );
+		const file = { type: 'EXPORT_FILE', requestId: request.requestId, bytes: new Uint8Array( [ 1 ] ) };
+		await messageFromEditor( editor, { ...file, requestId: 'stale' } );
+		expect( calls ).toHaveLength( 0 );
+		await Promise.all( [ messageFromEditor( editor, file ), messageFromEditor( editor, file ) ] );
+		expect( calls ).toHaveLength( 1 );
+		expect( editor.hasUnsavedChanges ).toBe( true );
+		expect( editor.saveBtn.prop( 'disabled' ) ).toBe( false );
+		editor.requestSave();
+		await messageFromEditor( editor, { ...file, requestId: editor.exportRequestId, bytes: new ArrayBuffer( 0 ) } );
+		expect( calls ).toHaveLength( 1 );
+		expect( editor.isSaving ).toBe( false );
+	} );
 
 	it( 'updates the attachment the modal was opened on', async () => {
 		const editor = await loadEditorOn( MODAL_MARKUP );
@@ -699,7 +767,7 @@ describe( 'exelearning-editor: writing the file back to WordPress', () => {
 		expect( body.get( 'file' ).size ).toBe( 3 );
 		expect( body.get( 'file' ).type ).toBe( 'application/zip' );
 
-		expect( messagesOfType( posted, 'WP_SAVE_CONFIRMED' ) ).toHaveLength( 1 );
+		expect( posted ).toHaveLength( 0 );
 		expect( editor.isOpen ).toBe( false );
 		expect( editor.hasUnsavedChanges ).toBe( false );
 	} );
@@ -744,7 +812,7 @@ describe( 'exelearning-editor: writing the file back to WordPress', () => {
 	} );
 
 	it( 'reports the status when the error response is not JSON', async () => {
-		// A 413 or 502 from the web server is an HTML page: the parser's own
+		// A 413 from the web server is an HTML page: the parser's own
 		// "Unexpected token <" says nothing to the person saving.
 		const editor = await loadEditorOn( MODAL_MARKUP );
 		stubEditorWindow( editor );
@@ -761,6 +829,23 @@ describe( 'exelearning-editor: writing the file back to WordPress', () => {
 		expect(
 			document.querySelector( '.exelearning-loading-modal__error-text' ).textContent
 		).toBe( 'Save failed (413)' );
+	} );
+
+	it.each( [ {}, { success: 'yes' } ] )( 'keeps the editor open for an ambiguous 200 response %o', async result => {
+		const editor = await loadEditorOn( MODAL_MARKUP );
+		stubEditorWindow( editor );
+		editor.isOpen = true;
+		editor.currentAttachmentId = 42;
+		exelearningEditorVars.i18n.saveUnknown = 'Check the file first';
+		const calls = stubRestApi( { ok: true, status: 200, json: async () => result } );
+
+		await editor.handleExportFile( { bytes: new Uint8Array( [ 1 ] ) } );
+
+		expect( calls ).toHaveLength( 1 );
+		expect( editor.isOpen ).toBe( true );
+		expect( editor.hasUnsavedChanges ).toBe( true );
+		expect( document.querySelector( '.exelearning-loading-modal__error-text' ).textContent )
+			.toBe( 'Check the file first' );
 	} );
 
 	it( 'treats a 200 that did not save as a failure', async () => {
