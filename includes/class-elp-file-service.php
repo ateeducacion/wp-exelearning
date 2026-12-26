@@ -396,8 +396,8 @@ class ExeLearning_Elp_File_Service {
 	/**
 	 * Flag archive entries that must never be extracted.
 	 *
-	 * Rejects empty names, backslashes, absolute paths, stream wrappers
-	 * (e.g. phar://), any parent-directory traversal, and more than 20 folders.
+	 * Rejects empty names, backslashes, absolute paths, Windows drives, NUL
+	 * bytes, stream wrappers (e.g. phar://), any parent-directory traversal, and more than 20 folders.
 	 *
 	 * @param string $name Raw archive entry name.
 	 * @return bool True if the entry is unsafe and must be skipped.
@@ -410,6 +410,10 @@ class ExeLearning_Elp_File_Service {
 			return true;
 		}
 		if ( 0 === strpos( $name, '/' ) ) {
+			return true;
+		}
+		// A Windows drive, and a NUL byte, where some systems cut the name.
+		if ( preg_match( '#^[a-zA-Z]:|\x00#', $name ) ) {
 			return true;
 		}
 		if ( preg_match( '#^[a-zA-Z]+://#', $name ) ) {
@@ -446,9 +450,10 @@ class ExeLearning_Elp_File_Service {
 		// Normalize separators and reduce to the basename for comparison.
 		$normalized = str_replace( '\\', '/', (string) $name );
 		$basename   = (string) substr( strrchr( '/' . $normalized, '/' ), 1 );
-		$lower      = strtolower( $basename );
-		// Strip trailing dots/whitespace that some servers ignore.
-		$stripped = rtrim( $lower, " \t\n\r\0\x0B." );
+		// Strip trailing dots/whitespace that some servers ignore, and the suffix
+		// that on Windows names the file itself: "shell.php::$DATA" is shell.php.
+		$stripped = rtrim( strtolower( $basename ), " \t\n\r\0\x0B." );
+		$stripped = rtrim( preg_replace( '/::\$data$/', '', $stripped ), " \t\n\r\0\x0B.:" );
 
 		// Server-configuration files that must never be extracted.
 		$forbidden_basenames = array(
@@ -456,6 +461,9 @@ class ExeLearning_Elp_File_Service {
 			'.htpasswd',
 			'.user.ini',
 			'php.ini',
+			'php5.ini',
+			'php7.ini',
+			'php8.ini',
 			'web.config',
 		);
 		if ( in_array( $stripped, $forbidden_basenames, true ) ) {
@@ -468,13 +476,17 @@ class ExeLearning_Elp_File_Service {
 			'php3',
 			'php4',
 			'php5',
+			'php6',
 			'php7',
 			'php8',
+			'pht',
+			'phtm',
 			'phtml',
 			'phar',
 			'shtml',
 		);
-		foreach ( explode( '.', $stripped ) as $part ) {
+		// The first part is the name itself: a page titled "PHP" is html/php.html.
+		foreach ( array_slice( explode( '.', $stripped ), 1 ) as $part ) {
 			if ( in_array( trim( $part ), $php_family, true ) ) {
 				return true;
 			}
@@ -483,7 +495,7 @@ class ExeLearning_Elp_File_Service {
 		// Other server-executable extensions are matched as the final extension only.
 		$final_extensions = array_merge(
 			$php_family,
-			array( 'cgi', 'pl', 'py', 'asp', 'aspx', 'jsp', 'jspx' )
+			array( 'cgi', 'fcgi', 'pl', 'py', 'asp', 'aspx', 'ashx', 'asmx', 'asa', 'cshtml', 'vbhtml', 'svc', 'jsp', 'jspx', 'shtm', 'stm' )
 		);
 
 		$dot = strrpos( $stripped, '.' );

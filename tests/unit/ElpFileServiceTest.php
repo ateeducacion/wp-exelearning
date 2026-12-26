@@ -319,6 +319,21 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test the entry filters agree with the names of the shared corpus.
+	 *
+	 * The table is corpus/entry-names.json of https://github.com/ateeducacion/elpx-test-corpus, v0.6.0.
+	 */
+	public function test_entry_filters_agree_with_the_corpus() {
+		$names = json_decode( file_get_contents( dirname( __DIR__ ) . '/fixtures/entry-names.json' ), true )['names'];
+		$this->assertNotEmpty( $names );
+		foreach ( $names as $n ) {
+			$refused = ExeLearning_Elp_File_Service::is_unsafe_zip_entry( $n['name'] )
+				|| ExeLearning_Elp_File_Service::is_forbidden_archive_entry( $n['name'] );
+			$this->assertSame( null !== $n['refuse'], $refused, wp_json_encode( $n ) );
+		}
+	}
+
+	/**
 	 * Test extract() rejects a zip-slip (path traversal) archive.
 	 */
 	public function test_extract_rejects_zip_slip() {
@@ -467,6 +482,29 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 			'php trailing dot'   => array( 'file.php.', true ),
 			'php trailing space' => array( 'file.php ', true ),
 			'php backslash dir'  => array( 'folder\\shell.PHP', true ),
+			// On Windows this suffix names the file itself.
+			'php stream'         => array( 'shell.php::$DATA', true ),
+			'htaccess stream'    => array( '.htaccess::$DATA', true ),
+			'php stream and dot' => array( 'shell.php.::$DATA', true ),
+			'php trailing colon' => array( 'shell.php:', true ),
+			'php5 ini'           => array( 'php5.ini', true ),
+			'php after a colon'  => array( 'a/x:shell.php', true ),
+			'cgi after a colon'  => array( 'a/b c:run.cgi', true ),
+			'shtm page'          => array( 'page.shtm', true ),
+			'stm before pdf'     => array( 'assets/datasheet.stm.pdf', false ),
+			'pht script'         => array( 'assets/shell.pht', true ),
+			'ashx handler'       => array( 'assets/run.ashx', true ),
+			'asmx service'       => array( 'assets/run.asmx', true ),
+			'fcgi script'        => array( 'assets/run.fcgi', true ),
+			'stm include'        => array( 'assets/run.stm', true ),
+			'long chinese name'  => array( 'a/' . str_repeat( '微', 251 ) . '.png', false ),
+			'code before colon'  => array( 'assets/main.py: bucles.png', false ),
+			'cshtml page'        => array( 'assets/run.cshtml', true ),
+			'colon in a name'    => array( 'assets/10:30.png', false ),
+			'colon before php'   => array( 'assets/Tema 1: PHP.pdf', false ),
+			// eXeLearning names each page after its title.
+			'page titled php'    => array( 'html/php.html', false ),
+			'page titled stm'    => array( 'html/stm.html', false ),
 			// Safe eXeLearning-like assets.
 			'content xml'        => array( 'content.xml', false ),
 			'index html'         => array( 'index.html', false ),
