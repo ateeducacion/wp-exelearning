@@ -65,6 +65,7 @@ class ExeLearning_Bundle_Fixture {
 		$static    = self::$dir . '/dist/static';
 
 		self::write( 'app/preview.html', '<html></html>' );
+		self::write( 'app/embedding/manifest.json', '{"capabilities":["OPAQUE_PREVIEW"]}' );
 		wp_mkdir_p( $static . '/data' );
 
 		file_put_contents( // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents

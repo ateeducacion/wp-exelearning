@@ -588,23 +588,13 @@ package-translations: mo l10n-php json
 
 # Check the plugin against the independently pinned player, even without an editor build.
 .PHONY: verify-player check-editor-viewer
+PLAYER_BUILD_HASH := 797e815cd079971364f6abc810fac7025c7245cd9bf35432b5a7e53b072dc231
 verify-player:
-	@node assets/js/exe_external_media/verify.mjs assets/js/exe_external_media --build-hash 797e815cd079971364f6abc810fac7025c7245cd9bf35432b5a7e53b072dc231
+	@node assets/js/exe_external_media/verify.mjs assets/js/exe_external_media --build-hash $(PLAYER_BUILD_HASH)
 
 # Only distribute an editor with the isolated viewer and the same player as the plugin.
 check-editor-viewer: verify-player
-	@for page in dist/static/index.html dist/static/app/preview.html; do \
-		if [ ! -f "$$page" ] || [ ! -r "$$page" ] || [ ! -s "$$page" ]; then \
-			echo "Missing or unreadable $$page. Build a compatible editor with 'make build-editor'." >&2; \
-			exit 1; \
-		fi; \
-	done
-	@for file in exe-external-media.manifest.json exe-external-media-host.min.js exe-external-media-child.min.js; do \
-		cmp -s "assets/js/exe_external_media/$$file" "dist/static/app/common/exe_external_media/dist/$$file" || { \
-			echo "Editor and WordPress viewer builds differ or lack $$file. Use the matching editor build." >&2; \
-			exit 1; \
-		}; \
-	done
+	@node assets/js/exe_external_media/verify.mjs --editor dist/static --build-hash $(PLAYER_BUILD_HASH)
 
 # Generate the exelearning-X.X.X.zip package
 package: check-editor-viewer package-translations

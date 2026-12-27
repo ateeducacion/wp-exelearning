@@ -372,16 +372,17 @@ class EditorBootstrapPageTest extends WP_UnitTestCase {
 	public function test_the_page_carries_the_style_registry() {
 		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
 		ExeLearning_Styles_Service::set_builtin_enabled( 'pukao', false );
+		ExeLearning_Styles_Service::set_import_blocked( true );
 
 		$html = $this->editor->build_bootstrap_page( $this->make_elpx() );
 
-		// The registry is handed to the boot trap as `var OVERRIDE = {...};`,
-		// which wp_json_encode wrote, so it decodes as JSON on its own.
-		$this->assertMatchesRegularExpression( '/var OVERRIDE = (\{.*?\});/s', $html );
-		preg_match( '/var OVERRIDE = (\{.*?\});/s', $html, $matches );
+		$this->assertStringNotContainsString( 'Object.defineProperty(window, "eXeLearning"', $html );
+		$this->assertSame( 1, preg_match( '/themeRegistryOverride: (\{[^\n]+\}),/', $html, $matches ) );
 		$registry = json_decode( $matches[1], true );
 
 		$this->assertContains( 'pukao', $registry['disabledBuiltins'] );
+		$this->assertTrue( $registry['blockImportInstall'] );
+		delete_option( ExeLearning_Styles_Service::OPTION_BLOCK_IMPORT );
 
 		delete_option( ExeLearning_Styles_Service::OPTION_DISABLED_STYLES );
 	}

@@ -208,29 +208,11 @@ describe( 'exelearning-editor: the pieces the rest is built on', () => {
 		expect( second ).not.toBe( first );
 	} );
 
-	it( 'saves as elpx, whatever else the editor can export', async () => {
-		// The modal writes back to the attachment, and the attachment is the .elpx. The
-		// other formats are downloads, and they go through wp-exe-download.js instead.
+	it( 'keeps downloads outside the attachment save controls', async () => {
 		const editor = await loadEditorOn( MODAL_MARKUP );
-
-		expect( editor.getFormat() ).toBe( 'elpx' );
-	} );
-
-	it( 'names a file after the format when the editor sends none', async () => {
-		const editor = await loadEditorOn( MODAL_MARKUP );
-
-		expect( editor.defaultFilenameForFormat( 'elpx' ) ).toBe( 'project.elpx' );
-		expect( editor.defaultFilenameForFormat( 'epub3' ) ).toBe( 'project.epub' );
-		expect( editor.defaultFilenameForFormat( 'epub' ) ).toBe( 'project.epub' );
-		expect( editor.defaultFilenameForFormat( 'scorm12' ) ).toBe( 'project.zip' );
-	} );
-
-	it( 'reads the media type off the filename', async () => {
-		const editor = await loadEditorOn( MODAL_MARKUP );
-
-		expect( editor.mimeForFilename( 'book.epub' ) ).toBe( 'application/epub+zip' );
-		expect( editor.mimeForFilename( 'course.zip' ) ).toBe( 'application/zip' );
-		expect( editor.mimeForFilename( 'project.elpx' ) ).toBe( 'application/zip' );
+		stubEditorWindow( editor );
+		await messageFromEditor( editor, { type: 'DOCUMENT_LOADED', projectImported: true } );
+		expect( document.getElementById( 'exelearning-editor-format' ) ).toBeNull();
 	} );
 
 	it( 'pins postMessage to the origin the iframe actually loaded', async () => {
@@ -241,33 +223,6 @@ describe( 'exelearning-editor: the pieces the rest is built on', () => {
 
 		editor.iframe.attr( 'src', '/wp-admin/admin.php?page=exelearning-editor' );
 		expect( editor.getEditorOrigin() ).toBe( window.location.origin );
-	} );
-} );
-
-describe( 'exelearning-editor: the format selector', () => {
-	it( 'offers the three export formats with elpx preselected', async () => {
-		const editor = await loadEditorOn( MODAL_MARKUP );
-
-		editor.insertFormatSelector();
-
-		const select = document.getElementById( 'exelearning-editor-format' );
-		expect( select ).not.toBeNull();
-		expect( Array.from( select.options ).map( ( option ) => option.value ) ).toEqual( [
-			'elpx',
-			'scorm12',
-			'epub3',
-		] );
-		expect( select.value ).toBe( 'elpx' );
-		expect( select.nextElementSibling.id ).toBe( 'exelearning-editor-close' );
-	} );
-
-	it( 'does not add a second selector when called again', async () => {
-		const editor = await loadEditorOn( MODAL_MARKUP );
-
-		editor.insertFormatSelector();
-		editor.insertFormatSelector();
-
-		expect( document.querySelectorAll( '#exelearning-editor-format' ) ).toHaveLength( 1 );
 	} );
 } );
 

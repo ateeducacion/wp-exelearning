@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -20,6 +20,15 @@ it( 'checks player provenance in source checkouts and requires a matching editor
 		writeFileSync( join( cwd, 'dist/static/index.html' ), '<!doctype html>' );
 		expect( check ).toThrow( /preview\.html/ );
 		writeFileSync( join( cwd, 'dist/static/app/preview.html' ), '<!doctype html>' );
+		expect( check ).toThrow( /embedding\/manifest.json/ );
+		const modules = join( cwd, 'dist/static/app/embedding' );
+		mkdirSync( modules );
+		writeFileSync( join( cwd, 'dist/static/app/app.bundle.js' ), 'fixture' );
+		writeFileSync( join( modules, 'EmbeddingClient.js' ), 'fixture' );
+		writeFileSync( join( modules, 'package-reader.min.js' ), 'fixture' );
+		writeFileSync( join( modules, 'manifest.json' ), '{"version":"v4","build":"old","capabilities":["REQUEST_SAVE"]}' );
+		expect( check ).toThrow( /OPAQUE_PREVIEW/ );
+		writeFileSync( join( modules, 'manifest.json' ), '{"version":"v4","build":"test","capabilities":["OPEN_FILE","REQUEST_SAVE","CONFIRM_SAVE","REQUEST_EXPORT","PROJECT_IMPORTED","THEME_REGISTRY_OVERRIDE","OPAQUE_PREVIEW"]}' );
 		check();
 
 		const file = 'exe-external-media.manifest.json';
@@ -27,7 +36,7 @@ it( 'checks player provenance in source checkouts and requires a matching editor
 		manifest.libraryVersion += '-other';
 		manifest.buildHash = artifactHash( manifest );
 		writeFileSync( join( bundled, file ), JSON.stringify( manifest ) );
-		expect( check ).toThrow( /builds differ/ );
+		expect( check ).toThrow( /not the build you expected/ );
 
 		// Two identical, internally consistent copies still have to match the release pin.
 		cpSync( join( bundled, file ), join( player, file ) );

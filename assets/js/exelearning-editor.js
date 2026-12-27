@@ -7,17 +7,10 @@
 ( function( $ ) {
 	'use strict';
 
-	const FORMAT_OPTIONS = [
-		{ value: 'elpx', label: 'ELPX (.elpx)' },
-		{ value: 'scorm12', label: 'SCORM 1.2 (.zip)' },
-		{ value: 'epub3', label: 'EPUB3 (.epub)' },
-	];
-
 	const ExeLearningEditor = {
 		modal: null,
 		iframe: null,
 		saveBtn: null,
-		formatSelect: null,
 		loadingModal: null,
 		currentAttachmentId: null,
 		isOpen: false,
@@ -36,40 +29,9 @@
 			this.bindEvents();
 		},
 
-		insertFormatSelector: function() {
-			if ( this.formatSelect ) {
-				return;
-			}
-			const select = document.createElement( 'select' );
-			select.id = 'exelearning-editor-format';
-			select.className = 'regular-text';
-			select.style.maxWidth = '180px';
-			select.style.marginRight = '8px';
-
-			FORMAT_OPTIONS.forEach( ( option ) => {
-				const element = document.createElement( 'option' );
-				element.value = option.value;
-				element.textContent = option.label;
-				if ( option.value === 'elpx' ) {
-					element.selected = true;
-				}
-				select.appendChild( element );
-			} );
-
-			const closeBtn = document.getElementById( 'exelearning-editor-close' );
-			if ( closeBtn && closeBtn.parentNode ) {
-				closeBtn.parentNode.insertBefore( select, closeBtn );
-			}
-			this.formatSelect = $( select );
-		},
-
 		nextRequestId: function( prefix ) {
 			this.requestCounter += 1;
 			return `${ prefix }-${ Date.now() }-${ this.requestCounter }`;
-		},
-
-		getFormat: function() {
-			return 'elpx';
 		},
 
 		getEditorOrigin: function() {
@@ -461,35 +423,6 @@
 				this.setSavingState( false );
 				this.showLoadingError( error.message || this.saveFailedText() );
 			}
-		},
-
-		defaultFilenameForFormat: function( format ) {
-			if ( format === 'elpx' ) {
-				return 'project.elpx';
-			}
-			if ( format === 'epub3' || format === 'epub' ) {
-				return 'project.epub';
-			}
-			return 'project.zip';
-		},
-
-		mimeForFilename: function( filename ) {
-			if ( filename.endsWith( '.epub' ) ) {
-				return 'application/epub+zip';
-			}
-			return 'application/zip';
-		},
-
-		downloadExport: function( bytes, filename, mimeType ) {
-			const blob = new Blob( [ bytes ], { type: mimeType } );
-			const url = URL.createObjectURL( blob );
-			const link = document.createElement( 'a' );
-			link.href = url;
-			link.download = filename;
-			document.body.appendChild( link );
-			link.click();
-			document.body.removeChild( link );
-			URL.revokeObjectURL( url );
 		},
 
 		onSaveComplete: function( data ) {

@@ -78,6 +78,14 @@ class EditorBundleTest extends WP_UnitTestCase {
 		$this->assertFalse( ExeLearning_Editor_Bundle_Fixture::is_available() );
 	}
 
+	/** A missing editor manifest disables the editor without affecting published content. */
+	public function test_editor_without_a_manifest_is_unavailable() {
+		$this->make_bundle();
+		wp_delete_file( $this->fixture_dir . '/dist/static/app/embedding/manifest.json' );
+
+		$this->assertFalse( ExeLearning_Editor_Bundle_Fixture::is_available() );
+	}
+
 	/** A truncated viewer cannot host an isolated preview. */
 	public function test_empty_viewer_is_unavailable() {
 		$this->make_bundle();
@@ -167,10 +175,12 @@ class EditorBundleTest extends WP_UnitTestCase {
 		$this->assertFalse( ExeLearning_Editor_Bundle::is_available() );
 	}
 
-	/** Create both entry points under dist/static/. */
+	/** Create the entry points and editor manifest. */
 	private function make_bundle() {
 		$static = $this->fixture_dir . '/dist/static';
-		wp_mkdir_p( $static . '/app' );
+		wp_mkdir_p( $static . '/app/embedding' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		file_put_contents( $static . '/app/embedding/manifest.json', '{"capabilities":["OPAQUE_PREVIEW"]}' );
 		foreach ( array( 'index.html', 'app/preview.html' ) as $file ) {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			file_put_contents( $static . '/' . $file, '<html></html>' );
