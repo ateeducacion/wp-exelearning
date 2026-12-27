@@ -97,7 +97,7 @@ The editor and WordPress retain those credentials outside the package.
 
 The first editor revision with local opaque preview was
 [e71f09c37](https://github.com/ateeducacion/exelearning/commit/e71f09c37d44b4652c11e39424a84b22b7606af0).
-For this branch use complete eXeLearning [423dc8271](https://github.com/ateeducacion/exelearning/commit/423dc8271b57895b552db4c70554ca82e026ba05)
+For this branch use complete eXeLearning [64ab1e892](https://github.com/ateeducacion/exelearning/commit/64ab1e892d09b55e01c49e11b74c76b979683acd)
 or a release containing those changes and the identical player. With the Save button hidden,
 Ctrl/Cmd+S must reach WordPress without downloading a local copy. The player revision alone
 does not identify the editor. The existing `v4.0.6` pin predates isolation.
@@ -110,7 +110,7 @@ build the editor from the reviewed commit and verify the paired player.
 
 ```sh
 EXELEARNING_EDITOR_REPO_URL=https://github.com/ateeducacion/exelearning.git \
-EXELEARNING_EDITOR_REF=423dc8271b57895b552db4c70554ca82e026ba05 \
+EXELEARNING_EDITOR_REF=64ab1e892d09b55e01c49e11b74c76b979683acd \
 EXELEARNING_EDITOR_REF_TYPE=branch make build-editor
 make check-editor-viewer
 ```
@@ -144,7 +144,7 @@ Check the site and directory owner first. Published packages and uploads need no
 The library under `assets/js/exe_external_media/` is the same distribution used by the
 [Moodle plugin](https://github.com/ateeducacion/moodle-mod_exelearning/pull/1) development build.
 The source is dual licensed under AGPL-3.0-or-later or GPL-3.0-or-later.
-The bundles come from [eXeLearning 423dc8271](https://github.com/ateeducacion/exelearning/tree/423dc8271b57895b552db4c70554ca82e026ba05).
+The bundles come from [eXeLearning 64ab1e892](https://github.com/ateeducacion/exelearning/tree/64ab1e892d09b55e01c49e11b74c76b979683acd).
 In a clean checkout of that revision, with the plugin directory in `$PLUGIN`, run
 
 ```sh
