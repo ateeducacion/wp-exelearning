@@ -425,7 +425,7 @@ class RestApiTest extends WP_UnitTestCase {
 		// Create a minimal valid zip.
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->addFromString( 'index.html', '<html></html>' );
 		$zip->close();
 
@@ -555,7 +555,7 @@ class RestApiTest extends WP_UnitTestCase {
 
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->addFromString( 'index.html', '<html></html>' );
 		$zip->close();
 
@@ -602,7 +602,7 @@ class RestApiTest extends WP_UnitTestCase {
 
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->close();
 
 		update_attached_file( $attachment_id, $file_path );
@@ -798,7 +798,7 @@ class RestApiTest extends WP_UnitTestCase {
 		// Create a valid elpx file.
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->close();
 
 		update_attached_file( $attachment_id, $file_path );
@@ -915,7 +915,7 @@ class RestApiTest extends WP_UnitTestCase {
 
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->close();
 
 		update_attached_file( $attachment_id, $file_path );
@@ -952,7 +952,7 @@ class RestApiTest extends WP_UnitTestCase {
 
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->close();
 
 		update_attached_file( $attachment_id, $file_path );
@@ -988,7 +988,7 @@ class RestApiTest extends WP_UnitTestCase {
 
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->close();
 
 		update_attached_file( $attachment_id, $file_path );
@@ -1082,7 +1082,7 @@ class RestApiTest extends WP_UnitTestCase {
 
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->addFromString( 'index.html', '<html></html>' );
 		$zip->close();
 
@@ -1140,7 +1140,7 @@ class RestApiTest extends WP_UnitTestCase {
 
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->close();
 
 		update_attached_file( $attachment_id, $file_path );
@@ -1176,7 +1176,7 @@ class RestApiTest extends WP_UnitTestCase {
 
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->close();
 
 		update_attached_file( $attachment_id, $file_path );
@@ -1553,7 +1553,7 @@ class RestApiTest extends WP_UnitTestCase {
 		// Create a minimal valid zip for upload.
 		$zip = new ZipArchive();
 		$zip->open( $tmp_file, ZipArchive::CREATE | ZipArchive::OVERWRITE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->close();
 
 		$_FILES['file'] = array(
@@ -1895,7 +1895,7 @@ class RestApiTest extends WP_UnitTestCase {
 
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE | ZipArchive::OVERWRITE );
-		$zip->addFromString( 'content.xml', '<package><odeProperties></odeProperties></package>' );
+		$zip->addFromString( 'content.xml', '<ode><odeProperties></odeProperties></ode>' );
 		$zip->addFromString( 'index.html', '<html></html>' );
 		$zip->close();
 
@@ -1935,7 +1935,7 @@ class RestApiTest extends WP_UnitTestCase {
 		$file_path  = $upload_dir['basedir'] . '/lock-' . $attachment_id . '.elpx';
 		$zip        = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE | ZipArchive::OVERWRITE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->close();
 		update_attached_file( $attachment_id, $file_path );
 
@@ -2011,7 +2011,7 @@ class RestApiTest extends WP_UnitTestCase {
 		$file_path  = $upload_dir['basedir'] . '/reprocess-rest-' . $attachment_id . '.elpx';
 		$zip        = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->addFromString( 'index.html', '<html></html>' );
 		$zip->close();
 		update_attached_file( $attachment_id, $file_path );
@@ -2100,7 +2100,7 @@ class RestApiTest extends WP_UnitTestCase {
 
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->close();
 		update_attached_file( $attachment_id, $file_path );
 

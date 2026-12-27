@@ -417,10 +417,10 @@ class RestApiUploadTest extends WP_UnitTestCase {
 		$zip->open( $path, ZipArchive::CREATE );
 		$zip->addFromString(
 			'content.xml',
-			'<?xml version="1.0" encoding="UTF-8"?><package><odeProperties>'
+			'<?xml version="1.0" encoding="UTF-8"?><ode><odeProperties>'
 			. '<odeProperty><key>pp_title</key><value>' . $title . '</value></odeProperty>'
 			. '<odeProperty><key>pp_description</key><value>' . $title . ' description</value></odeProperty>'
-			. '</odeProperties></package>'
+			. '</odeProperties></ode>'
 		);
 		$zip->addFromString( 'index.html', '<html><body>' . $title . '</body></html>' );
 		$zip->close();

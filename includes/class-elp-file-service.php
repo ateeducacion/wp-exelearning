@@ -97,14 +97,12 @@ class ExeLearning_Elp_File_Service {
 			return new WP_Error( 'elp_not_found', 'File does not exist.' );
 		}
 
-		$mime_type = mime_content_type( $file_path );
-		if ( 'application/zip' !== $mime_type ) {
+		// How it starts, and not the type PHP guesses: with an office document inside, the package is one to it.
+		// An empty file would open as an empty ZIP, and closing it would delete the file.
+		$start = file_get_contents( $file_path, false, null, 0, 4 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+		$zip   = $this->get_zip_instance();
+		if ( "PK\x03\x04" !== $start || true !== $zip->open( $file_path ) ) {
 			return new WP_Error( 'elp_not_zip', 'The file is not a valid ZIP file.' );
-		}
-
-		$zip = $this->get_zip_instance();
-		if ( true !== $zip->open( $file_path ) ) {
-			return new WP_Error( 'elp_open_failed', 'Unable to open the ZIP file.' );
 		}
 
 		// Validate structure: must contain content.xml.
@@ -178,6 +176,11 @@ class ExeLearning_Elp_File_Service {
 		if ( false === $xml ) {
 			$error = libxml_get_last_error();
 			return new WP_Error( 'elp_xml_error', 'XML Parsing error: ' . ( $error ? $error->message : 'Unknown error' ) );
+		}
+
+		// OpenDocument files are also ZIPs with a content.xml.
+		if ( 'ode' !== $xml->getName() ) {
+			return new WP_Error( 'elp_invalid', __( 'The file is not a valid eXeLearning file (.elpx).', 'exelearning' ) );
 		}
 
 		$this->extract_v3_metadata( $xml );

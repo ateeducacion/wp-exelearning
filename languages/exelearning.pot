@@ -415,6 +415,7 @@ msgstr ""
 
 #: includes/class-elp-file-service.php
 #: includes/class-elp-file-service.php
+#: includes/class-elp-file-service.php
 msgid "The file is not a valid eXeLearning file (.elpx)."
 msgstr ""
 
