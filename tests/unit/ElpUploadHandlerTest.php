@@ -336,14 +336,14 @@ class ElpUploadHandlerTest extends WP_UnitTestCase {
 		$zip = new ZipArchive();
 		$zip->open( $temp_file, ZipArchive::CREATE );
 		$content_xml = '<?xml version="1.0" encoding="UTF-8"?>
-<package>
+<ode>
 	<odeProperties>
 		<odeProperty>
 			<key>pp_title</key>
 			<value>Test Upload</value>
 		</odeProperty>
 	</odeProperties>
-</package>';
+</ode>';
 		$zip->addFromString( 'content.xml', $content_xml );
 		$zip->addFromString( 'index.html', '<html><body>Test</body></html>' );
 		$zip->close();
@@ -549,7 +549,7 @@ class ElpUploadHandlerTest extends WP_UnitTestCase {
 
 		$zip = new ZipArchive();
 		$zip->open( $file, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->addFromString( 'index.html', '<html></html>' );
 		$zip->close();
 
@@ -592,7 +592,7 @@ class ElpUploadHandlerTest extends WP_UnitTestCase {
 
 		$zip = new ZipArchive();
 		$zip->open( $file, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->close();
 
 		// A regular file cannot have children, so every mkdir below it fails.

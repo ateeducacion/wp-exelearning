@@ -101,7 +101,7 @@ class ElpFileServiceParserTest extends WP_UnitTestCase {
 		$zip->open( $path, ZipArchive::CREATE | ZipArchive::OVERWRITE );
 
 		$content_xml = '<?xml version="1.0" encoding="UTF-8"?>
-<package>
+<ode>
 	<odeProperties>
 		<odeProperty>
 			<key>pp_title</key>
@@ -128,7 +128,7 @@ class ElpFileServiceParserTest extends WP_UnitTestCase {
 			<value>lesson</value>
 		</odeProperty>
 	</odeProperties>
-</package>';
+</ode>';
 
 		$zip->addFromString( 'content.xml', $content_xml );
 
@@ -380,7 +380,7 @@ class ElpFileServiceParserTest extends WP_UnitTestCase {
 		$this->cleanup_paths[] = $invalid_elp;
 		$zip         = new ZipArchive();
 		$zip->open( $invalid_elp, ZipArchive::CREATE | ZipArchive::OVERWRITE );
-		$zip->addFromString( 'content.xml', '<package>&undeclared;</package>' );
+		$zip->addFromString( 'content.xml', '<ode>&undeclared;</ode>' );
 		$zip->addFromString( 'index.html', '<html></html>' );
 		$zip->close();
 
@@ -559,9 +559,9 @@ class ElpFileServiceParserTest extends WP_UnitTestCase {
 		$zip->open( $path, ZipArchive::CREATE | ZipArchive::OVERWRITE );
 
 		$content_xml = '<?xml version="1.0" encoding="UTF-8"?>
-<package>
+<ode>
 	<empty/>
-</package>';
+</ode>';
 
 		$zip->addFromString( 'content.xml', $content_xml );
 		$zip->addFromString( 'index.html', '<html></html>' );

@@ -85,7 +85,7 @@ class MediaLibraryReprocessTest extends WP_UnitTestCase {
 
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->addFromString( 'index.html', '<html></html>' );
 		$zip->close();
 
@@ -118,7 +118,7 @@ class MediaLibraryReprocessTest extends WP_UnitTestCase {
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
 		if ( $with_content_xml ) {
-			$zip->addFromString( 'content.xml', '<package></package>' );
+			$zip->addFromString( 'content.xml', '<ode></ode>' );
 			$zip->addFromString( 'index.html', '<html></html>' );
 		} else {
 			$zip->addFromString( 'readme.txt', 'just a backup archive' );

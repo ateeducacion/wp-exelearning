@@ -364,7 +364,7 @@ class DeveloperHooksTest extends WP_UnitTestCase {
 
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->addFromString( 'index.html', '<html><body>Preview</body></html>' );
 		$zip->close();
 

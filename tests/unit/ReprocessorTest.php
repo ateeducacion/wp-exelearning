@@ -69,7 +69,7 @@ class ReprocessorTest extends WP_UnitTestCase {
 		if ( $valid_zip ) {
 			$zip = new ZipArchive();
 			$zip->open( $file_path, ZipArchive::CREATE );
-			$zip->addFromString( 'content.xml', '<package></package>' );
+			$zip->addFromString( 'content.xml', '<ode></ode>' );
 			if ( $with_index ) {
 				$zip->addFromString( 'index.html', '<html><body>Preview</body></html>' );
 			}
@@ -112,7 +112,7 @@ class ReprocessorTest extends WP_UnitTestCase {
 		$zip = new ZipArchive();
 		$zip->open( $file_path, ZipArchive::CREATE );
 		if ( $with_content_xml ) {
-			$zip->addFromString( 'content.xml', '<package></package>' );
+			$zip->addFromString( 'content.xml', '<ode></ode>' );
 		} else {
 			$zip->addFromString( 'readme.txt', 'just a backup archive, not eXeLearning' );
 		}

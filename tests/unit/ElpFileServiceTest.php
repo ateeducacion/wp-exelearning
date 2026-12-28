@@ -150,7 +150,7 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 		$zip->open( $path, ZipArchive::CREATE | ZipArchive::OVERWRITE );
 
 		$content_xml = '<?xml version="1.0" encoding="UTF-8"?>
-<package>
+<ode>
 	<odeProperties>
 		<odeProperty>
 			<key>pp_title</key>
@@ -165,7 +165,7 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 			<value>Test Author</value>
 		</odeProperty>
 	</odeProperties>
-</package>';
+</ode>';
 
 		$zip->addFromString( 'content.xml', $content_xml );
 		$zip->addFromString( 'index.html', '<html><body>Test v3</body></html>' );
@@ -352,7 +352,7 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 			->method( 'get_zip_instance' )
 			->willReturn( $zip_mock );
 
-		// We need a real zip file for the initial mime_content_type check.
+		// The file has to exist and not be empty.
 		$temp_file = wp_tempnam( 'test.elpx' );
 		$zip       = new ZipArchive();
 		$zip->open( $temp_file, ZipArchive::CREATE | ZipArchive::OVERWRITE );
@@ -401,13 +401,28 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test the entry filters agree with the names of the shared corpus.
+	 *
+	 * The table is corpus/entry-names.json of https://github.com/ateeducacion/elpx-test-corpus, v0.6.1.
+	 */
+	public function test_entry_filters_agree_with_the_corpus() {
+		$names = json_decode( file_get_contents( dirname( __DIR__ ) . '/fixtures/entry-names.json' ), true )['names'];
+		$this->assertNotEmpty( $names );
+		foreach ( $names as $n ) {
+			$refused = ExeLearning_Elp_File_Service::is_unsafe_zip_entry( $n['name'] )
+				|| ExeLearning_Elp_File_Service::is_forbidden_archive_entry( $n['name'] );
+			$this->assertSame( null !== $n['refuse'], $refused, wp_json_encode( $n ) );
+		}
+	}
+
+	/**
 	 * Test extract() rejects a zip-slip (path traversal) archive.
 	 */
 	public function test_extract_rejects_zip_slip() {
 		$zip_path = wp_tempnam( 'slip.elpx' );
 		$zip      = new ZipArchive();
 		$zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->addFromString( '../../evil.php', '<?php echo "pwned"; ?>' );
 		$zip->close();
 
@@ -431,7 +446,7 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 		$zip_path = wp_tempnam( 'abs.elpx' );
 		$zip      = new ZipArchive();
 		$zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->addFromString( '/tmp/exe-abs-evil.txt', 'evil' );
 		$zip->close();
 
@@ -494,10 +509,10 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 		$zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE );
 		$zip->addFromString(
 			'content.xml',
-			'<?xml version="1.0" encoding="UTF-8"?><package><odeProperties>'
+			'<?xml version="1.0" encoding="UTF-8"?><ode><odeProperties>'
 			. '<odeProperty><key>pp_title</key><value>T&lt;script&gt;alert(1)&lt;/script&gt;</value></odeProperty>'
 			. '<odeProperty><key>license</key><value>L&lt;img src=x onerror=alert(1)&gt;</value></odeProperty>'
-			. '</odeProperties></package>'
+			. '</odeProperties></ode>'
 		);
 		$zip->close();
 
@@ -549,6 +564,29 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 			'php trailing dot'   => array( 'file.php.', true ),
 			'php trailing space' => array( 'file.php ', true ),
 			'php backslash dir'  => array( 'folder\\shell.PHP', true ),
+			// On Windows this suffix names the file itself.
+			'php stream'         => array( 'shell.php::$DATA', true ),
+			'htaccess stream'    => array( '.htaccess::$DATA', true ),
+			'php stream and dot' => array( 'shell.php.::$DATA', true ),
+			'php trailing colon' => array( 'shell.php:', true ),
+			'php5 ini'           => array( 'php5.ini', true ),
+			'php after a colon'  => array( 'a/x:shell.php', true ),
+			'cgi after a colon'  => array( 'a/b c:run.cgi', true ),
+			'shtm page'          => array( 'page.shtm', true ),
+			'stm before pdf'     => array( 'assets/datasheet.stm.pdf', false ),
+			'pht script'         => array( 'assets/shell.pht', true ),
+			'ashx handler'       => array( 'assets/run.ashx', true ),
+			'asmx service'       => array( 'assets/run.asmx', true ),
+			'fcgi script'        => array( 'assets/run.fcgi', true ),
+			'stm include'        => array( 'assets/run.stm', true ),
+			'long chinese name'  => array( 'a/' . str_repeat( '微', 251 ) . '.png', false ),
+			'code before colon'  => array( 'assets/main.py: bucles.png', false ),
+			'cshtml page'        => array( 'assets/run.cshtml', true ),
+			'colon in a name'    => array( 'assets/10:30.png', false ),
+			'colon before php'   => array( 'assets/Tema 1: PHP.pdf', false ),
+			// eXeLearning names each page after its title.
+			'page titled php'    => array( 'html/php.html', false ),
+			'page titled stm'    => array( 'html/stm.html', false ),
 			// Safe eXeLearning-like assets.
 			'content xml'        => array( 'content.xml', false ),
 			'index html'         => array( 'index.html', false ),
@@ -573,7 +611,7 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 		$zip_path = wp_tempnam( 'forbidden.elpx' );
 		$zip      = new ZipArchive();
 		$zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->addFromString( 'index.html', '<html><body>ok</body></html>' );
 		$zip->addFromString( '.htaccess', "AddType application/x-httpd-php .txt\n" );
 		$zip->addFromString( 'payload.txt', 'inert text payload' );
@@ -606,7 +644,7 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 		$zip_path = wp_tempnam( 'exec.elpx' );
 		$zip      = new ZipArchive();
 		$zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->addFromString( 'index.html', '<html><body>ok</body></html>' );
 		$zip->addFromString( 'payload.php', 'inert placeholder text' );
 		$zip->close();
@@ -727,7 +765,7 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 		wp_delete_file( $archive );
 		$zip = new ZipArchive();
 		$zip->open( $archive, ZipArchive::CREATE );
-		$zip->addFromString( 'content.xml', '<package></package>' );
+		$zip->addFromString( 'content.xml', '<ode></ode>' );
 		$zip->addFromString( 'assets/style.css', 'body{}' );
 		$zip->close();
 
@@ -782,4 +820,57 @@ class ElpFileServiceTest extends WP_UnitTestCase {
 		$this->assertContains( $result->get_error_code(), array( 'elp_open_failed', 'elp_not_zip' ) );
 	}
 
+	/**
+	 * A small package with a Word document inside is accepted, although PHP takes
+	 * the whole ZIP for a Word document or for unknown data.
+	 *
+	 * The package is valid/downloads of https://github.com/ateeducacion/elpx-test-corpus, v0.6.1.
+	 */
+	public function test_validate_accepts_a_package_with_office_documents() {
+		$path = dirname( __DIR__ ) . '/fixtures/downloads.elpx';
+		$this->assertNotSame( 'application/zip', mime_content_type( $path ), 'This file no longer tests anything.' );
+
+		$result = $this->service->validate_elp_file( $path );
+
+		$this->assertIsArray( $result );
+		$this->assertSame( 'valid', $result['status'] );
+	}
+
+	/**
+	 * A file of another type with a ZIP at its end is refused, although ZipArchive opens it.
+	 * So is an empty one, which ZipArchive would delete.
+	 */
+	public function test_parse_refuses_what_does_not_start_as_a_zip() {
+		$zip  = file_get_contents( dirname( __DIR__ ) . '/fixtures/downloads.elpx' );
+		$path = wp_tempnam( 'image.elpx' );
+		foreach ( array( 'GIF89a' . $zip, '' ) as $contents ) {
+			file_put_contents( $path, $contents );
+
+			$result = $this->service->parse( $path );
+
+			clearstatcache();
+			$this->assertFileExists( $path );
+			$this->assertInstanceOf( WP_Error::class, $result );
+			$this->assertSame( 'elp_not_zip', $result->get_error_code() );
+		}
+		wp_delete_file( $path );
+	}
+
+	/**
+	 * An OpenDocument file is also a ZIP with a content.xml, but not a package.
+	 */
+	public function test_parse_refuses_an_opendocument_file() {
+		$path = wp_tempnam( 'notes.elpx' );
+		$zip  = new ZipArchive();
+		$zip->open( $path, ZipArchive::CREATE | ZipArchive::OVERWRITE );
+		$zip->addFromString( 'mimetype', 'application/vnd.oasis.opendocument.text' );
+		$zip->addFromString( 'content.xml', '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"/>' );
+		$zip->close();
+
+		$result = $this->service->parse( $path );
+
+		wp_delete_file( $path );
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'elp_invalid', $result->get_error_code() );
+	}
 }
