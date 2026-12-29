@@ -76,6 +76,7 @@ The plugin itself is developed at https://github.com/exelearning/wp-exelearning.
 
 = 0.0.0 =
 * Initial release
+* Site Health: report whether the web server hands out the pages of unpacked packages on its own. The README has the rule for servers that ignore .htaccess.
 * Fix: interactive video iDevices load again. The content proxy's Content-Security-Policy now allows the video player scripts eXeLearning's own iDevices use (YouTube, Vimeo, EducaMadrid Mediateca).
 * Document the external services the bundled editor contacts, and when.
 * Add developer lifecycle hooks (actions and filters) for ELPX extraction, metadata, REST saves, shortcode rendering, and styles. See docs/HOOKS.md.

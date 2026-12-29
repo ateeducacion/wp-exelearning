@@ -557,6 +557,38 @@ msgid_plural "eXeLearning <span class=\"count\">(%s)</span>"
 msgstr[0] "eXeLearning <span class=\"count\">(%s)</span>"
 msgstr[1] "eXeLearning <span class=\"count\">(%s)</span>"
 
+#: includes/class-site-health.php
+msgid "eXeLearning content directory"
+msgstr "Enhava dosierujo de eXeLearning"
+
+#: includes/class-site-health.php
+msgid "Unpacked eXeLearning packages are not served directly"
+msgstr "Malpakitaj eXeLearning-pakaĵoj ne estas rekte servataj"
+
+#: includes/class-site-health.php
+msgid "Security"
+msgstr "Sekureco"
+
+#: includes/class-site-health.php
+msgid "The pages of an eXeLearning package should only be reachable through the plugin, which sends them with the headers that keep them apart from this site."
+msgstr "La paĝoj de eXeLearning-pakaĵo devus esti atingeblaj nur per la kromprogramo, kiu sendas ilin kun la kapoj, kiuj tenas ilin apartaj de ĉi tiu retejo."
+
+#: includes/class-site-health.php
+msgid "How to block direct access"
+msgstr "Kiel bloki la rektan aliron"
+
+#: includes/class-site-health.php
+msgid "Direct access to unpacked eXeLearning packages could not be checked"
+msgstr "Ne eblis kontroli la rektan aliron al malpakitaj eXeLearning-pakaĵoj"
+
+#: includes/class-site-health.php
+msgid "Unpacked eXeLearning packages are served directly"
+msgstr "Malpakitaj eXeLearning-pakaĵoj estas rekte servataj"
+
+#: includes/class-site-health.php
+msgid "This web server ignores the access rules the plugin writes in its uploads directory. Block direct access to that directory in the server configuration."
+msgstr "Ĉi tiu retservilo ignoras la alirregulojn, kiujn la kromprogramo skribas en sia alŝuta dosierujo. Bloku la rektan aliron al tiu dosierujo en la agordo de la servilo."
+
 #: includes/class-style-package.php
 msgid "The uploaded file is not a readable ZIP archive."
 msgstr "La alŝutita dosiero ne estas legebla ZIP-arkivo."

@@ -557,6 +557,38 @@ msgid_plural "eXeLearning <span class=\"count\">(%s)</span>"
 msgstr[0] "eXeLearning <span class=\"count\">(%s)</span>"
 msgstr[1] "eXeLearning <span class=\"count\">(%s)</span>"
 
+#: includes/class-site-health.php
+msgid "eXeLearning content directory"
+msgstr "eXeLearning edukien direktorioa"
+
+#: includes/class-site-health.php
+msgid "Unpacked eXeLearning packages are not served directly"
+msgstr "Deskonprimitutako eXeLearning paketeak ez dira zuzenean zerbitzatzen"
+
+#: includes/class-site-health.php
+msgid "Security"
+msgstr "Segurtasuna"
+
+#: includes/class-site-health.php
+msgid "The pages of an eXeLearning package should only be reachable through the plugin, which sends them with the headers that keep them apart from this site."
+msgstr "eXeLearning pakete baten orriak pluginaren bidez soilik egon beharko lirateke eskuragarri, hark bidaltzen baititu gune honetatik bereizita mantentzen dituzten goiburuekin."
+
+#: includes/class-site-health.php
+msgid "How to block direct access"
+msgstr "Nola blokeatu sarbide zuzena"
+
+#: includes/class-site-health.php
+msgid "Direct access to unpacked eXeLearning packages could not be checked"
+msgstr "Ezin izan da egiaztatu deskonprimitutako eXeLearning paketeetarako sarbide zuzena"
+
+#: includes/class-site-health.php
+msgid "Unpacked eXeLearning packages are served directly"
+msgstr "Deskonprimitutako eXeLearning paketeak zuzenean zerbitzatzen dira"
+
+#: includes/class-site-health.php
+msgid "This web server ignores the access rules the plugin writes in its uploads directory. Block direct access to that directory in the server configuration."
+msgstr "Web zerbitzari honek ez ditu kontuan hartzen pluginak bere igoeren direktorioan idazten dituen sarbide-arauak. Blokeatu direktorio horretarako sarbide zuzena zerbitzariaren konfigurazioan."
+
 #: includes/class-style-package.php
 msgid "The uploaded file is not a readable ZIP archive."
 msgstr "Igotako fitxategia ez da ZIP artxibo irakurgarri bat."

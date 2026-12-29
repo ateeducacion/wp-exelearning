@@ -61,6 +61,7 @@ class ExeLearning {
 			'editor'             => new ExeLearning_Editor(),
 			'export_bootstrap'   => new ExeLearning_Export_Bootstrap(),
 			'rest_api'           => new ExeLearning_REST_API(),
+			'site_health'        => new ExeLearning_Site_Health(),
 		);
 
 		if ( is_admin() ) {
@@ -78,6 +79,7 @@ class ExeLearning {
 		add_action( 'init', array( $this->components['shortcodes'], 'register_shortcodes' ) );
 		$this->components['mime_types']->register_mime_types();
 		$this->components['elp_upload_handler']->register();
+		add_filter( 'site_status_tests', array( $this->components['site_health'], 'add_test' ) );
 	}
 
 	/**

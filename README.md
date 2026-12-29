@@ -209,6 +209,35 @@ None of it reaches the release ZIP.
 - WordPress 6.1 or higher
 - PHP 8.0 or higher
 
+### Servers that ignore `.htaccess`
+
+The plugin unpacks each package under `wp-content/uploads/exelearning/` and writes an
+`.htaccess` file there. With it, the pages of a package reach the browser through the
+plugin only, and their static files come straight from the directory. A web server that
+does not read `.htaccess` files, such as nginx, needs the same rule in its own
+configuration. Adjust the path if the uploads directory is somewhere else:
+
+```nginx
+location ^~ /wp-content/uploads/exelearning/ {
+    deny all;
+    location ~* \.(css|js|json|png|jpe?g|gif|webp|ico|woff2?|ttf|eot|otf|mp[34]|webm|og[gv]|wav|zip|txt)$ {
+        allow all;
+    }
+}
+```
+
+As with the `.htaccess` file, the server then refuses the files of a package whose type is
+not in that list, such as office documents. If your packages link to files like those, turn
+on **Settings → eXeLearning → Asset delivery → Serve package assets through the WordPress
+proxy**, which sends every file of a package through the plugin.
+
+**Tools → Site Health** first asks for a text file of the uploads directory, to see that
+its requests arrive. Then it asks for an HTML, an XHTML, an SVG and an XML file next to the
+unpacked packages and reports whether the server hands one out. The test passes when the
+server refuses them all with a 403 or a 404. Any other answer leaves it without a verdict.
+Those kinds are a sample. A rule that refuses only them passes the test and may still
+hand out other documents, so use the rule above.
+
 ## Issues and Support
 
 Issue tracking for this plugin is centralized in the main

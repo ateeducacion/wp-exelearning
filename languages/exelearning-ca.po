@@ -557,6 +557,38 @@ msgid_plural "eXeLearning <span class=\"count\">(%s)</span>"
 msgstr[0] "eXeLearning <span class=\"count\">(%s)</span>"
 msgstr[1] "eXeLearning <span class=\"count\">(%s)</span>"
 
+#: includes/class-site-health.php
+msgid "eXeLearning content directory"
+msgstr "Directori de contingut d'eXeLearning"
+
+#: includes/class-site-health.php
+msgid "Unpacked eXeLearning packages are not served directly"
+msgstr "Els paquets d'eXeLearning descomprimits no se serveixen directament"
+
+#: includes/class-site-health.php
+msgid "Security"
+msgstr "Seguretat"
+
+#: includes/class-site-health.php
+msgid "The pages of an eXeLearning package should only be reachable through the plugin, which sends them with the headers that keep them apart from this site."
+msgstr "Les pàgines d'un paquet d'eXeLearning només haurien de ser accessibles a través del connector, que les envia amb les capçaleres que les mantenen separades d'aquest lloc."
+
+#: includes/class-site-health.php
+msgid "How to block direct access"
+msgstr "Com bloquejar l'accés directe"
+
+#: includes/class-site-health.php
+msgid "Direct access to unpacked eXeLearning packages could not be checked"
+msgstr "No s'ha pogut comprovar l'accés directe als paquets d'eXeLearning descomprimits"
+
+#: includes/class-site-health.php
+msgid "Unpacked eXeLearning packages are served directly"
+msgstr "Els paquets d'eXeLearning descomprimits se serveixen directament"
+
+#: includes/class-site-health.php
+msgid "This web server ignores the access rules the plugin writes in its uploads directory. Block direct access to that directory in the server configuration."
+msgstr "Aquest servidor web ignora les regles d'accés que el connector escriu al seu directori de pujades. Bloquegeu l'accés directe a aquest directori a la configuració del servidor."
+
 #: includes/class-style-package.php
 msgid "The uploaded file is not a readable ZIP archive."
 msgstr "El fitxer penjat no és un arxiu ZIP llegible."

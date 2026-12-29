@@ -557,6 +557,38 @@ msgid_plural "eXeLearning <span class=\"count\">(%s)</span>"
 msgstr[0] "eXeLearning <span class=\"count\">(%s)</span>"
 msgstr[1] "eXeLearning <span class=\"count\">(%s)</span>"
 
+#: includes/class-site-health.php
+msgid "eXeLearning content directory"
+msgstr "Diretório de conteúdo do eXeLearning"
+
+#: includes/class-site-health.php
+msgid "Unpacked eXeLearning packages are not served directly"
+msgstr "Os pacotes do eXeLearning descomprimidos não são servidos diretamente"
+
+#: includes/class-site-health.php
+msgid "Security"
+msgstr "Segurança"
+
+#: includes/class-site-health.php
+msgid "The pages of an eXeLearning package should only be reachable through the plugin, which sends them with the headers that keep them apart from this site."
+msgstr "As páginas de um pacote do eXeLearning só devem estar acessíveis através do plugin, que as envia com os cabeçalhos que as mantêm separadas deste site."
+
+#: includes/class-site-health.php
+msgid "How to block direct access"
+msgstr "Como bloquear o acesso direto"
+
+#: includes/class-site-health.php
+msgid "Direct access to unpacked eXeLearning packages could not be checked"
+msgstr "Não foi possível verificar o acesso direto aos pacotes do eXeLearning descomprimidos"
+
+#: includes/class-site-health.php
+msgid "Unpacked eXeLearning packages are served directly"
+msgstr "Os pacotes do eXeLearning descomprimidos são servidos diretamente"
+
+#: includes/class-site-health.php
+msgid "This web server ignores the access rules the plugin writes in its uploads directory. Block direct access to that directory in the server configuration."
+msgstr "Este servidor web ignora as regras de acesso que o plugin escreve no seu diretório de carregamentos. Bloqueie o acesso direto a esse diretório na configuração do servidor."
+
 #: includes/class-style-package.php
 msgid "The uploaded file is not a readable ZIP archive."
 msgstr "O ficheiro carregado não é um arquivo ZIP legível."

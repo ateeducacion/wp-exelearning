@@ -558,6 +558,38 @@ msgstr[0] "eXeLearning <span class=\"count\">(%s)</span>"
 msgstr[1] "eXeLearning <span class=\"count\">(%s)</span>"
 msgstr[2] "eXeLearning <span class=\"count\">(%s)</span>"
 
+#: includes/class-site-health.php
+msgid "eXeLearning content directory"
+msgstr "Directorul de conținut eXeLearning"
+
+#: includes/class-site-health.php
+msgid "Unpacked eXeLearning packages are not served directly"
+msgstr "Pachetele eXeLearning dezarhivate nu sunt servite direct"
+
+#: includes/class-site-health.php
+msgid "Security"
+msgstr "Securitate"
+
+#: includes/class-site-health.php
+msgid "The pages of an eXeLearning package should only be reachable through the plugin, which sends them with the headers that keep them apart from this site."
+msgstr "Paginile unui pachet eXeLearning ar trebui să fie accesibile numai prin modul, care le trimite cu anteturile ce le țin separate de acest site."
+
+#: includes/class-site-health.php
+msgid "How to block direct access"
+msgstr "Cum se blochează accesul direct"
+
+#: includes/class-site-health.php
+msgid "Direct access to unpacked eXeLearning packages could not be checked"
+msgstr "Accesul direct la pachetele eXeLearning dezarhivate nu a putut fi verificat"
+
+#: includes/class-site-health.php
+msgid "Unpacked eXeLearning packages are served directly"
+msgstr "Pachetele eXeLearning dezarhivate sunt servite direct"
+
+#: includes/class-site-health.php
+msgid "This web server ignores the access rules the plugin writes in its uploads directory. Block direct access to that directory in the server configuration."
+msgstr "Acest server web ignoră regulile de acces pe care modulul le scrie în directorul său de încărcări. Blochează accesul direct la acel director în configurația serverului."
+
 #: includes/class-style-package.php
 msgid "The uploaded file is not a readable ZIP archive."
 msgstr "Fișierul încărcat nu este o arhivă ZIP lizibilă."
