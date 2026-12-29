@@ -580,6 +580,38 @@ msgid_plural "eXeLearning <span class=\"count\">(%s)</span>"
 msgstr[0] ""
 msgstr[1] ""
 
+#: includes/class-site-health.php
+msgid "eXeLearning content directory"
+msgstr ""
+
+#: includes/class-site-health.php
+msgid "Unpacked eXeLearning packages are not served directly"
+msgstr ""
+
+#: includes/class-site-health.php
+msgid "Security"
+msgstr ""
+
+#: includes/class-site-health.php
+msgid "The pages of an eXeLearning package should only be reachable through the plugin, which sends them with the headers that keep them apart from this site."
+msgstr ""
+
+#: includes/class-site-health.php
+msgid "How to block direct access"
+msgstr ""
+
+#: includes/class-site-health.php
+msgid "Direct access to unpacked eXeLearning packages could not be checked"
+msgstr ""
+
+#: includes/class-site-health.php
+msgid "Unpacked eXeLearning packages are served directly"
+msgstr ""
+
+#: includes/class-site-health.php
+msgid "This web server ignores the access rules the plugin writes in its uploads directory. Block direct access to that directory in the server configuration."
+msgstr ""
+
 #: includes/class-style-package.php
 msgid "The uploaded file is not a readable ZIP archive."
 msgstr ""

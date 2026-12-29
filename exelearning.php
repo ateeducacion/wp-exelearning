@@ -45,6 +45,7 @@ require_once EXELEARNING_PLUGIN_DIR . 'includes/class-mime-types.php';
 
 // Load the eXeLearning file upload handler.
 require_once EXELEARNING_PLUGIN_DIR . 'includes/class-elp-upload-handler.php';
+require_once EXELEARNING_PLUGIN_DIR . 'includes/class-site-health.php';
 require_once EXELEARNING_PLUGIN_DIR . 'includes/class-download-formats.php';
 require_once EXELEARNING_PLUGIN_DIR . 'includes/class-download-button-renderer.php';
 require_once EXELEARNING_PLUGIN_DIR . 'includes/class-elp-upload-block.php';
