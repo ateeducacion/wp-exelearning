@@ -45,6 +45,7 @@
 /Makefile
 /package.json
 /package-lock.json
+/osv-scanner.toml
 /phpmd.xml
 /phpunit.xml.dist
 /playwright.config.*
