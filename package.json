@@ -42,6 +42,13 @@
   "author": "eXeLearning",
   "license": "GPL-3.0-or-later",
   "overrides": {
-    "@wp-playground/cli": "3.1.13"
+    "@wp-playground/cli": "3.1.13",
+    "ajv": "^8.20.0",
+    "body-parser": "^1.20.9",
+    "fast-xml-parser": "^5.12.1",
+    "glob": "^15.0.14",
+    "minimatch": "^11.0.8",
+    "qs": "^6.16.1",
+    "ws": "^8.23.4"
   }
 }
