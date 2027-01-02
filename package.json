@@ -16,7 +16,7 @@
     "@wordpress/i18n": "^7.0.0",
     "happy-dom": "^21.0.4",
     "jquery": "^4.1.0",
-    "nunjucks": "^3.2.4",
+    "nunjucks": "^3.2.5",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "vite": "^8.4.5",
