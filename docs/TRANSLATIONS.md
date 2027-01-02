@@ -53,7 +53,8 @@ make translations
 
 This runs the full, deterministic pipeline:
 
-1. `make-pot` — regenerate `exelearning.pot` (fixed `--slug=exelearning`).
+1. `make-pot` — regenerate `exelearning.pot` (fixed `--slug=exelearning`, and a
+   fixed `--file-comment`, because the default one carries the current year).
 2. remove the non-deterministic `POT-Creation-Date` header.
 3. `update-po` — merge new strings into every `.po` (preserving each
    `PO-Revision-Date`, which `wp i18n update-po` would otherwise rewrite to the
