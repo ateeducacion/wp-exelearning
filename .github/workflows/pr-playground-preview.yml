@@ -63,7 +63,7 @@ jobs:
               '',
               `<a href="${playgroundUrl}"><img src="https://raw.githubusercontent.com/${context.repo.owner}/${context.repo.repo}/refs/heads/${context.payload.pull_request.head.ref}/.github/playground-preview-button.svg" alt="Preview in WordPress Playground" width="224"></a>`,
               '',
-              '> ℹ️ The eXeLearning editor is fetched from the shared release and unpacked into the plugin when the playground boots, so the first load may take a few extra seconds. ELP upload, shortcode, Gutenberg block and preview work normally.',
+              '> Playground downloads the editor pinned in the blueprint. Editing and client-side exports require a compatible isolated viewer. For the full preview test, build the matching editor locally and run `make test-editor-preview`.',
             ].join('\n');
 
             // Find existing comment

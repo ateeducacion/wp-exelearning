@@ -291,15 +291,22 @@
     max-width: 100%;
 }
 
+[data-exe-player] {
+    position: relative;
+}
+
+[data-exe-player]:fullscreen > .exelearning-iframe {
+    box-sizing: border-box;
+    width: 100% !important;
+    height: 100% !important;
+    border: 0 !important;
+}
+
 /* Loading state for the embedded package.
    The package is fetched, parsed and laid out inside the iframe before anything
    paints, so without this the visitor stares at an empty frame. The spinner is
    hidden unless the enqueued loader adds `is-loading`, so with JS disabled
    nothing is shown that JS would never be able to clear. */
-.exelearning-embed-loader {
-    position: relative;
-}
-
 .exelearning-embed-loader__spinner {
     display: none;
     position: absolute;

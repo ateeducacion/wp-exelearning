@@ -365,14 +365,16 @@ class ExeLearning_Shortcodes {
                 style="width: 100%%; %s border: none;%s"
                 title="%s"
                 loading="lazy"
-                allow="fullscreen"
-                sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"
+                allow="%s"
+                sandbox="%s"
                 referrerpolicy="no-referrer"
             ></iframe>',
 			$iframe_src_attr,
 			esc_attr( $this->height_style( $height ) ),
 			$is_poster ? ' display: none;' : '',
-			esc_attr( $title )
+			esc_attr( $title ),
+			esc_attr( ExeLearning_Content_Proxy::ALLOW ),
+			esc_attr( ExeLearning_Content_Proxy::SANDBOX )
 		);
 
 		return sprintf(
@@ -385,7 +387,7 @@ class ExeLearning_Shortcodes {
                     </div>
                 </div>
                 %5$s
-                %6$s
+                <div data-exe-player>%6$s</div>
             </div>',
 			esc_attr( $unique_id ),
 			esc_html( $title ),

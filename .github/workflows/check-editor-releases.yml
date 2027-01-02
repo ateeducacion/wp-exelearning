@@ -29,7 +29,7 @@ jobs:
           LATEST=$(gh api repos/exelearning/exelearning/releases/latest --jq '.tag_name' 2>/dev/null || echo "")
           if [ -z "$LATEST" ]; then
             echo "No release found"
-            echo "found=false" >> $GITHUB_OUTPUT
+            echo "found=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # The tag comes from another repository and ends up in shell commands,
@@ -39,7 +39,7 @@ jobs:
             exit 1
           fi
           echo "Latest editor release: $LATEST"
-          echo "tag=$LATEST" >> $GITHUB_OUTPUT
+          echo "tag=$LATEST" >> "$GITHUB_OUTPUT"
 
           # Check if we already built this version
           MARKER_FILE=".editor-version"
@@ -51,10 +51,10 @@ jobs:
 
           if [ "$LATEST" = "$CURRENT" ]; then
             echo "Already up to date"
-            echo "found=false" >> $GITHUB_OUTPUT
+            echo "found=false" >> "$GITHUB_OUTPUT"
           else
             echo "New version available"
-            echo "found=true" >> $GITHUB_OUTPUT
+            echo "found=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Setup Bun
@@ -86,15 +86,15 @@ jobs:
           APP_VERSION: ${{ steps.check.outputs.tag }}
         run: make build-editor
 
-      - name: Compute version
+      - name: Record the bundled editor before packaging
         if: steps.check.outputs.found == 'true'
         id: version
         env:
           TAG: ${{ steps.check.outputs.tag }}
         run: |
-          VERSION="${TAG#v}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          printf '%s\n' "$TAG" > .editor-version
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Create package
         if: steps.check.outputs.found == 'true'
@@ -102,13 +102,12 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: make package VERSION="$VERSION"
 
-      - name: Update editor version marker
+      - name: Commit the editor marker and Playground version
         if: steps.check.outputs.found == 'true'
         env:
           TAG: ${{ steps.check.outputs.tag }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "$TAG" > .editor-version
           # Keep the playground blueprint's editor URL in sync with .editor-version,
           # otherwise the preview stays pinned to the hardcoded version.
           sed -i -E \
@@ -125,11 +124,13 @@ jobs:
       - name: Build Playground URL for this release
         if: steps.check.outputs.found == 'true'
         id: playground
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          RELEASE_URL="https://github.com/${{ github.repository }}/releases/download/${{ steps.version.outputs.tag }}/exelearning-${{ steps.version.outputs.version }}.zip"
+          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/exelearning-${TAG#v}.zip"
           BLUEPRINT=$(jq --arg url "$RELEASE_URL" '.steps[1].pluginData.url = $url' blueprint.json)
           ENCODED=$(echo "$BLUEPRINT" | base64 -w 0)
-          echo "url=https://playground.wordpress.net/#${ENCODED}" >> $GITHUB_OUTPUT
+          echo "url=https://playground.wordpress.net/#${ENCODED}" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
         if: steps.check.outputs.found == 'true'

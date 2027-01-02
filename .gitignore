@@ -69,3 +69,6 @@ exelearning/
 
 /.stryker-tmp/
 /reports/mutation/
+
+# Verified Signal Studio download for browser tests.
+/tests/fixtures/preview-isolation.elpx

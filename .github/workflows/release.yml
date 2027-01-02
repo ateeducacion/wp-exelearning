@@ -66,31 +66,30 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = "release" ]; then
             RAW_TAG="${GITHUB_REF##*/}"
-            VERSION_TAG="${RAW_TAG#v}"
-            echo "RELEASE_TAG=${VERSION_TAG}" >> $GITHUB_ENV
-            echo "EXELEARNING_EDITOR_REPO_URL=https://github.com/exelearning/exelearning.git" >> $GITHUB_ENV
-            # Build the editor from the matching editor tag so the embedded
-            # editor reports the final release version (not a nightly/alpha build).
-            echo "EXELEARNING_EDITOR_REF=v${VERSION_TAG}" >> $GITHUB_ENV
-            echo "EXELEARNING_EDITOR_REF_TYPE=tag" >> $GITHUB_ENV
-          else
-            if [ -z "$INPUT_RELEASE" ]; then
-              INPUT_RELEASE="manual-$(date +%Y%m%d)-${GITHUB_SHA::7}"
-            fi
-            [[ "$INPUT_RELEASE" =~ ^[0-9A-Za-z._-]+$ ]] || { echo "::error::Invalid release_tag"; exit 1; }
-            [[ "$INPUT_REPO_URL" =~ ^https://[0-9A-Za-z._/-]+$ ]] || { echo "::error::Invalid editor_repo_url"; exit 1; }
-            [[ "$INPUT_REF" =~ ^[0-9A-Za-z._/-]+$ ]] || { echo "::error::Invalid editor_ref"; exit 1; }
-            echo "RELEASE_TAG=${INPUT_RELEASE}" >> $GITHUB_ENV
-            echo "EXELEARNING_EDITOR_REPO_URL=${INPUT_REPO_URL}" >> $GITHUB_ENV
-            echo "EXELEARNING_EDITOR_REF=${INPUT_REF}" >> $GITHUB_ENV
-            echo "EXELEARNING_EDITOR_REF_TYPE=${INPUT_REF_TYPE}" >> $GITHUB_ENV
+            INPUT_RELEASE="${RAW_TAG#v}"
+            INPUT_REPO_URL="https://github.com/exelearning/exelearning.git"
+            INPUT_REF="v${INPUT_RELEASE}"
+            INPUT_REF_TYPE=tag
+          elif [ -z "$INPUT_RELEASE" ]; then
+            INPUT_RELEASE="manual-$(date +%Y%m%d)-${GITHUB_SHA::7}"
           fi
+          [[ "$INPUT_RELEASE" =~ ^[0-9A-Za-z._-]+$ ]] || { echo "::error::Invalid release_tag"; exit 1; }
+          [[ "$INPUT_REPO_URL" =~ ^https://[0-9A-Za-z._/-]+$ ]] || { echo "::error::Invalid editor_repo_url"; exit 1; }
+          [[ "$INPUT_REF" =~ ^[0-9A-Za-z._/-]+$ ]] || { echo "::error::Invalid editor_ref"; exit 1; }
+          {
+            echo "RELEASE_TAG=${INPUT_RELEASE}"
+            echo "EXELEARNING_EDITOR_REPO_URL=${INPUT_REPO_URL}"
+            echo "EXELEARNING_EDITOR_REF=${INPUT_REF}"
+            echo "EXELEARNING_EDITOR_REF_TYPE=${INPUT_REF_TYPE}"
+          } >> "$GITHUB_ENV"
 
       - name: Build static editor
         run: make build-editor
 
       - name: Create package
-        run: make package VERSION=${RELEASE_TAG}
+        run: |
+          printf '%s\n' "$EXELEARNING_EDITOR_REF" > .editor-version
+          make package VERSION="$RELEASE_TAG"
 
       - name: Upload ZIP as workflow artifact
         uses: actions/upload-artifact@v7
@@ -102,10 +101,10 @@ jobs:
         if: github.event_name == 'release'
         id: playground
         run: |
-          RELEASE_URL="https://github.com/${{ github.repository }}/releases/download/v${RELEASE_TAG}/exelearning-${RELEASE_TAG}.zip"
+          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/v${RELEASE_TAG}/exelearning-${RELEASE_TAG}.zip"
           BLUEPRINT=$(jq --arg url "$RELEASE_URL" '.steps[1].pluginData.url = $url' blueprint.json)
           ENCODED=$(echo "$BLUEPRINT" | base64 -w 0)
-          echo "url=https://playground.wordpress.net/#${ENCODED}" >> $GITHUB_OUTPUT
+          echo "url=https://playground.wordpress.net/#${ENCODED}" >> "$GITHUB_OUTPUT"
 
       - name: Upload ZIP to release
         if: github.event_name == 'release'

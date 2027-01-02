@@ -534,6 +534,7 @@ class ElpUploadHandlerTest extends WP_UnitTestCase {
 		// The direct-serve allow-list must not contain svg or xml.
 		$this->assertStringNotContainsString( 'gif|svg', $content );
 		$this->assertStringNotContainsString( 'txt|xml)', $content );
+		$this->assertStringNotContainsString( '|pdf|', $content );
 		// But it must still allow ordinary static assets.
 		$this->assertStringContainsString( 'gif|webp', $content );
 	}

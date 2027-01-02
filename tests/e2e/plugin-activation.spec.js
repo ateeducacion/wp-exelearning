@@ -5,6 +5,7 @@
  */
 
 const { test, expect } = require('@playwright/test');
+const login = require('./login');
 
 /**
  * Test that the plugin is active and functional.
@@ -16,27 +17,14 @@ test.describe('Plugin Activation', () => {
 	});
 
 	test('can login to WordPress admin', async ({ page }) => {
-		await page.goto('/wp-login.php');
-
-		// Fill login form.
-		await page.fill('#user_login', 'admin');
-		await page.fill('#user_pass', 'password');
-		await page.click('#wp-submit');
-
-		// Wait for redirect to admin.
-		await page.waitForURL('**/wp-admin/**');
+		await login(page);
 
 		// Should see the dashboard.
 		await expect(page.locator('#wpadminbar')).toBeVisible();
 	});
 
 	test('eXeLearning plugin is listed in plugins page', async ({ page }) => {
-		// Login first.
-		await page.goto('/wp-login.php');
-		await page.fill('#user_login', 'admin');
-		await page.fill('#user_pass', 'password');
-		await page.click('#wp-submit');
-		await page.waitForURL('**/wp-admin/**');
+		await login(page);
 
 		// Go to plugins page.
 		await page.goto('/wp-admin/plugins.php');
@@ -48,12 +36,7 @@ test.describe('Plugin Activation', () => {
 	});
 
 	test('eXeLearning settings page exists', async ({ page }) => {
-		// Login first.
-		await page.goto('/wp-login.php');
-		await page.fill('#user_login', 'admin');
-		await page.fill('#user_pass', 'password');
-		await page.click('#wp-submit');
-		await page.waitForURL('**/wp-admin/**');
+		await login(page);
 
 		// Go to eXeLearning settings page.
 		await page.goto('/wp-admin/options-general.php?page=exelearning-settings');
@@ -63,12 +46,7 @@ test.describe('Plugin Activation', () => {
 	});
 
 	test('Media Library accepts elpx files', async ({ page }) => {
-		// Login first.
-		await page.goto('/wp-login.php');
-		await page.fill('#user_login', 'admin');
-		await page.fill('#user_pass', 'password');
-		await page.click('#wp-submit');
-		await page.waitForURL('**/wp-admin/**');
+		await login(page);
 
 		// Go to Media Library.
 		await page.goto('/wp-admin/upload.php');

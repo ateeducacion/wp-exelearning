@@ -49,6 +49,7 @@ ELPX files are stored and served by your WordPress site, and the bundled editor 
 
 * **YouTube** (youtube.com, youtube-nocookie.com): plays YouTube videos an author embeds or uses in video-based iDevices, through the YouTube IFrame Player API. Terms: https://www.youtube.com/t/terms - Privacy: https://policies.google.com/privacy
 * **Vimeo** (player.vimeo.com): plays Vimeo videos an author embeds. Terms: https://vimeo.com/terms - Privacy: https://vimeo.com/privacy
+* **Dailymotion** (www.dailymotion.com, geo.dailymotion.com): plays Dailymotion videos an author embeds. Terms: https://legal.dailymotion.com/en/terms-of-use/ - Privacy: https://legal.dailymotion.com/en/privacy-policy/
 * **GeoGebra** (geogebra.org, cdn.geogebra.org): the GeoGebra iDevice sends the material identifier the author enters to https://www.geogebra.org/api/json.php, then loads the GeoGebra applet and that material whenever the activity is shown. Terms: https://www.geogebra.org/tos - Privacy: https://www.geogebra.org/privacy
 * **EducaMadrid Mediateca** (mediateca.educa.madrid.org): plays Mediateca audio and video an author selects; for interactive videos from Mediateca it also loads Mediateca's player script. Legal notice, privacy and cookies: https://mediateca.educa.madrid.org/aviso-legal
 
@@ -56,7 +57,12 @@ Any other iframe, image or media URL an author inserts (for example Google Drive
 
 == Source Code ==
 
-The plugin's own PHP and JavaScript ship as human-readable source in this package.
+The plugin ships its PHP and WordPress integration scripts as human-readable source.
+The bundled byte-range helper and its license are in `includes/vendor/content-delivery`.
+
+The compiled host and child scripts in `assets/js/exe_external_media` match the embedded
+editor's player. Run `bun run bundle:external-media` in the editor checkout at the commit in
+`dist/static/.build-commit`. The output is in `public/app/common/exe_external_media/dist`.
 
 The bundled eXeLearning editor (the `dist/static` directory) is a compiled artifact: minified JavaScript bundles, compiled stylesheets, and compressed non-executable data files (curricular datasets and editor data shipped as `*.json.zst`/`*.json.gz`, decoded in the browser by the bundled `fzstd` library). Its complete, non-compiled source code and build tools are publicly maintained at:
 
@@ -64,7 +70,7 @@ https://github.com/exelearning/exelearning
 
 Each plugin release records the bundled editor version in the `.editor-version` file and the exact source commit in `dist/static/.build-commit`. The editor is built reproducibly from that repository with `make build-static` (Bun; see `scripts/build-static-bundle.ts`).
 
-The plugin itself is developed at https://github.com/exelearning/wp-exelearning. Release packages are produced with `make package`, which builds the editor from source (`make build-editor`) and assembles the ZIP with `wp dist-archive`.
+The plugin itself is developed at https://github.com/exelearning/wp-exelearning. Build the editor with `make build-editor` first. Then `make package` checks the viewer and assembles the ZIP with `wp dist-archive`.
 
 == Changelog ==
 

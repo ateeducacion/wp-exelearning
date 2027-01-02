@@ -65,6 +65,18 @@ class ExeLearning_REST_API {
 			)
 		);
 
+		// A tab needs its own trusted media host. The inner document is still
+		// served by the regular content route with the sandbox response header.
+		register_rest_route(
+			$namespace,
+			'/viewer/(?P<hash>[a-f0-9]{40})',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'open_viewer' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
 		// Save modified ELP file.
 		register_rest_route(
 			$namespace,
@@ -150,6 +162,39 @@ class ExeLearning_REST_API {
 		}
 
 		return rest_ensure_response( $this->build_save_response( $attachment_id ) );
+	}
+
+	/**
+	 * Open the public package in its own player. Only the matched hash
+	 * selects the document. No URL, script or markup is supplied by the request.
+	 *
+	 * @param WP_REST_Request $request Matched viewer route.
+	 */
+	public function open_viewer( $request ) {
+		$hash = $request->get_url_params()['hash'];
+		header( 'Content-Type: text/html; charset=UTF-8' );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Referrer-Policy: strict-origin-when-cross-origin' );
+		header( "Content-Security-Policy: frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'" );
+		header( 'Cross-Origin-Opener-Policy: same-origin' );
+		?>
+		<!doctype html>
+		<html <?php language_attributes(); ?>>
+		<head>
+			<meta charset="utf-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+			<title>eXeLearning</title>
+			<style>body{position:fixed;inset:0;margin:0}body>iframe{width:100%;height:100%;border:0}</style>
+		</head>
+		<body data-exe-player>
+			<iframe title="eXeLearning" sandbox="<?php echo esc_attr( ExeLearning_Content_Proxy::SANDBOX ); ?>"
+				referrerpolicy="no-referrer" allow="<?php echo esc_attr( ExeLearning_Content_Proxy::ALLOW ); ?>"
+				src="<?php echo esc_url( ExeLearning_Content_Proxy::get_proxy_url( $hash ) ); ?>"></iframe>
+			<?php wp_print_scripts( 'exelearning-embed' ); ?>
+		</body>
+		</html>
+		<?php
+		exit;
 	}
 
 	/**

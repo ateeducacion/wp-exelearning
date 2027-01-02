@@ -32,8 +32,7 @@
     "test:e2e": "playwright test",
     "build": "echo 'Use make build-editor instead for static editor build'",
     "package": "npm run package:zip",
-    "package:zip": "git archive --format=zip --output=wp-exelearning.zip HEAD",
-    "package:zip:full": "zip -r wp-exelearning-full.zip . -x 'node_modules/*' -x '.git/*' -x '*.zip' -x '.DS_Store'"
+    "package:zip": "git archive --format=zip --output=wp-exelearning.zip HEAD"
   },
   "repository": {
     "type": "git",

@@ -21,9 +21,6 @@
     var useRef = wp.element.useRef;
     var useEffect = wp.element.useEffect;
 
-    var TEACHER_MODE_STYLE_ID = 'exelearning-teacher-mode-style';
-    var TEACHER_MODE_CSS = '#teacher-mode-toggler-wrapper { visibility: hidden !important; }';
-
     var useState = wp.element.useState;
 
     // Mirrors ExeLearning_Download_Formats::all() (id, label, suffix, client).
@@ -262,58 +259,25 @@
             // and the placeholder branch below returns early.
             var blockProps = useBlockProps();
 
-            // Toggle the teacher-mode toggler inside the preview iframe. The
-            // iframe is same-origin (sandbox includes allow-same-origin), so we
-            // can inject/remove a small stylesheet into its document directly,
-            // which updates instantly without reloading the preview.
+            // The package reads its own teacher setting. Only its immediate parent
+            // can host a player, including when Gutenberg renders in a canvas.
+            var previewUrl = attributes.previewUrl;
+            if ( previewUrl && attributes.teacherModeVisible ) {
+                var url = new URL( previewUrl, window.location.href );
+                url.searchParams.set( 'exe-teacher', '1' );
+                previewUrl = url.href;
+            }
             useEffect( function() {
                 var iframe = iframeRef.current;
                 if ( ! iframe ) {
                     return;
                 }
-
-                function applyStyle() {
-                    try {
-                        var doc = iframe.contentDocument;
-                        if ( ! doc || ! doc.head ) {
-                            return;
-                        }
-
-                        // Prevent the preview iframe from triggering "Leave site?" dialogs.
-                        var iframeWin = iframe.contentWindow;
-                        iframeWin.onbeforeunload = null;
-                        try {
-                            Object.defineProperty( iframeWin, 'onbeforeunload', {
-                                get: function() { return null; },
-                                set: function() {},
-                                configurable: true,
-                            } );
-                        } catch ( ignore ) {}
-
-                        var existing = doc.getElementById( TEACHER_MODE_STYLE_ID );
-
-                        if ( ! attributes.teacherModeVisible ) {
-                            if ( ! existing ) {
-                                var style = doc.createElement( 'style' );
-                                style.id = TEACHER_MODE_STYLE_ID;
-                                style.textContent = TEACHER_MODE_CSS;
-                                doc.head.appendChild( style );
-                            }
-                        } else if ( existing ) {
-                            existing.remove();
-                        }
-                    } catch ( e ) {
-                        // Cross-origin or not-yet-loaded -- ignore.
-                    }
+                var host = iframe.ownerDocument.defaultView.exeExternalMediaHost;
+                if ( host ) {
+                    var media = host.attach( iframe, { inline: true, policy: { strict: true } } );
+                    return function() { media.detach(); };
                 }
-
-                applyStyle();
-                iframe.addEventListener( 'load', applyStyle );
-
-                return function() {
-                    iframe.removeEventListener( 'load', applyStyle );
-                };
-            }, [ attributes.teacherModeVisible ] );
+            }, [ attributes.hasPreview, previewUrl ] );
 
             function onSelectFile( media ) {
                 console.log( '[eXeLearning Block] Media selected:', media );
@@ -362,7 +326,7 @@
             var hasPreviewFrame = !! ( attributes.hasPreview && attributes.previewUrl );
 
             /**
-             * Take the preview iframe fullscreen.
+             * Take the preview and its inline player fullscreen.
              *
              * Handled here rather than by a script watching the document: under
              * API version 3 the block renders inside the editor canvas iframe,
@@ -375,12 +339,14 @@
                 if ( ! iframe ) {
                     return;
                 }
-                if ( iframe.requestFullscreen ) {
-                    iframe.requestFullscreen();
-                } else if ( iframe.webkitRequestFullscreen ) {
-                    iframe.webkitRequestFullscreen();
-                } else if ( iframe.msRequestFullscreen ) {
-                    iframe.msRequestFullscreen();
+                // Keep the inline player and its package in the same fullscreen element.
+                var player = iframe.parentElement;
+                if ( player.requestFullscreen ) {
+                    player.requestFullscreen();
+                } else if ( player.webkitRequestFullscreen ) {
+                    player.webkitRequestFullscreen();
+                } else if ( player.msRequestFullscreen ) {
+                    player.msRequestFullscreen();
                 }
             }
 
@@ -567,15 +533,10 @@
                             el( 'div', { style: { position: 'relative', width: '100%', height: '100%' } },
                                 el( 'iframe', {
                                     ref: iframeRef,
-                                    src: attributes.previewUrl,
-                                    // allow-same-origin is required: the eXeLearning viewer is a
-                                    // same-origin app and will not render without it. No
-                                    // allow-modals so the preview cannot raise "Leave site?"
-                                    // dialogs. (Isolating untrusted content in a separate origin
-                                    // is tracked as follow-up; see the proxy CSP for mitigation.)
-                                    // allow-downloads lets the package's own .elpx download
-                                    // button save its file (exelearning/exelearning#2488).
-                                    sandbox: 'allow-scripts allow-same-origin allow-popups allow-downloads',
+                                    src: previewUrl,
+                                    sandbox: ( window.exeLearningBlockEditor || {} ).sandbox || '',
+                                    allow: ( window.exeLearningBlockEditor || {} ).allow || '',
+                                    referrerPolicy: 'no-referrer',
                                     style: {
                                         width: '100%',
                                         height: '100%',

@@ -35,6 +35,7 @@ Packages are plain WordPress **attachments** — there is no custom post type.
 | Route | Method | Permission |
 |-------|--------|------------|
 | `/content/{hash}/{file}` | GET | public (hash is the capability) |
+| `/viewer/{hash}` | GET | public wrapper around the sandboxed package |
 | `/save/{id}` | POST | `edit_post` on the attachment |
 | `/create` | POST | `upload_files` |
 | `/elp-data/{id}` | GET | `edit_post` |
@@ -56,10 +57,10 @@ Packages are plain WordPress **attachments** — there is no custom post type.
 - Archive processing, styles and content delivery go through the existing
   file-service, style-service and content-proxy classes. Preserve capability,
   nonce, path-validation and content-delivery boundaries when changing them.
-  Package HTML is untrusted author content served on the site origin. Do not
-  drop `allow-same-origin` from its iframes piecemeal: packages need storage and
-  cookies, embedded video needs the parent relay, and Playground cannot serve
-  opaque-origin subframes. The opaque-origin viewer lands as a whole in #56.
+  Keep all package frames and direct content responses in an opaque sandbox.
+  Reuse `ExeLearning_Content_Proxy::SANDBOX` and the shared external-media
+  distribution. See [the serving contract](docs/preview-serving-contract.md)
+  for editor compatibility, player provenance and Signal Studio tests.
 - Update `docs/SHORTCODES.md` with shortcode attributes and `docs/HOOKS.md` with
   public actions/filters in the same change.
 - The block uses Block API version 3 (change 89), which WordPress 6.1 still loads.
@@ -82,6 +83,9 @@ is only a reminder, not a build.
   from the clone's HEAD (used by `make up`; keeps the existing build when offline).
 - `EXELEARNING_EDITOR_REF` / `_REF_TYPE` (`auto`, `branch`, `tag`; env or `.env`)
   choose the ref, default `main`. Releases pin the editor tag in `.editor-version`.
+- `make check-editor-viewer` checks the detached preview page and paired player
+  files before packaging. Use `make test-editor-preview` with a matching build
+  to verify unsaved edits stay in the browser.
 
 ## Local environment
 

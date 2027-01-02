@@ -70,6 +70,8 @@ class RestApiTest extends WP_UnitTestCase {
 
 		// Check content proxy route.
 		$this->assertArrayHasKey( '/exelearning/v1/content/(?P<hash>[a-f0-9]{40})(?:/(?P<file>.*))?', $routes );
+		$this->assertArrayHasKey( '/exelearning/v1/viewer/(?P<hash>[a-f0-9]{40})', $routes );
+		$this->assertEmpty( preg_grep( '#^/exelearning/v1/preview#', array_keys( $routes ) ) );
 	}
 
 	/**

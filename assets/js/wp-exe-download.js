@@ -88,19 +88,23 @@
 				return;
 			}
 			var data = event.data || {};
-			if ( data.type === 'EXELEARNING_READY' || data.type === 'DOCUMENT_LOADED' ) {
+			if ( data.type === 'DOCUMENT_LOAD_ERROR' || ( data.type === 'DOCUMENT_LOADED' && data.projectImported !== true ) ) {
+				dispose( new Error( 'Project import failed' ) );
+				return;
+			}
+			if ( data.type === 'DOCUMENT_LOADED' ) {
 				clearTimeout( timeout );
 				frame.removeEventListener( 'error', failed );
 				resolveReady();
 				return;
 			}
 			var pending = requests.get( data.requestId );
-			if ( ! pending || ( data.type !== 'WP_EXPORT_FILE' && data.type !== 'WP_REQUEST_EXPORT_ERROR' ) ) {
+			if ( ! pending || ( data.type !== 'EXPORT_FILE' && data.type !== 'REQUEST_EXPORT_ERROR' ) ) {
 				return;
 			}
 			requests.delete( data.requestId );
 			clearTimeout( pending.timer );
-			if ( data.type === 'WP_REQUEST_EXPORT_ERROR' || data.error ) {
+			if ( data.type === 'REQUEST_EXPORT_ERROR' || data.error ) {
 				pending.reject( new Error( data.error || 'Export failed' ) );
 			} else if ( ( data.bytes instanceof ArrayBuffer || ArrayBuffer.isView( data.bytes ) ) && data.bytes.byteLength ) {
 				pending.resolve( data );
@@ -122,7 +126,7 @@
 				requests.set( requestId, { resolve: resolve, reject: reject, timer: timer } );
 				try {
 					frame.contentWindow.postMessage(
-						{ type: 'WP_REQUEST_EXPORT', requestId: requestId, data: { format: format } },
+						{ type: 'REQUEST_EXPORT', requestId: requestId, data: { format: format } },
 						origin
 					);
 				} catch ( error ) {
@@ -135,7 +139,7 @@
 
 		var timeout = setTimeout( function() {
 			dispose( new Error( 'export iframe timeout' ) );
-		}, 45000 );
+		}, 120000 );
 		frame.setAttribute( 'aria-hidden', 'true' );
 		frame.setAttribute( 'tabindex', '-1' );
 		frame.setAttribute( 'title', 'eXeLearning export worker' );
@@ -284,7 +288,10 @@
 				return state.request( format );
 			} )
 			.then( function( result ) {
-				var mime = result.mimeType || ( format === 'epub3' ? 'application/epub+zip' : 'application/zip' );
+				var mime = result.mimeType;
+				if ( ! mime || mime === 'application/octet-stream' ) {
+					mime = format === 'epub3' ? 'application/epub+zip' : 'application/zip';
+				}
 				var blob = new Blob( [ result.bytes ], { type: mime } );
 				triggerDownload( blob, slug + suffix );
 			} )
@@ -356,68 +363,12 @@
 		} ).catch( function() { /* downloadFormat already reported the error. */ } );
 	}
 
-	/**
-	 * Point the package's own "Download .elpx" button at the original upload.
-	 *
-	 * The download-source-file iDevice's inline onclick calls the package's
-	 * global downloadElpx(), which refetches every file of the package and
-	 * rebuilds the ZIP in the browser. Inside the embed that never saves a file:
-	 * the content CSP blocks the blob: workers fflate compresses in, and the
-	 * sandbox drops downloads (exelearning/exelearning#2488). Packages exported
-	 * before exelearning/exelearning#2196 also rebuild without content.xml. The
-	 * toolbar already offers the original .elpx, so serve that instead.
-	 *
-	 * Only while this embed's toolbar offers an enabled .elpx item, and only
-	 * while the frame is same-origin: with a cross-origin content origin the
-	 * access throws and the package keeps its own download.
-	 *
-	 * @param {Element} frame Element whose load event fired.
-	 */
-	function routeContentDownload( frame ) {
-		if ( ! frame || frame.tagName !== 'IFRAME' || ! frame.classList.contains( 'exelearning-iframe' ) ) {
-			return;
-		}
-		var embed = frame.closest( '.exelearning-preview, .exelearning-block-frontend' );
-		var container = embed && embed.querySelector( '.exelearning-download[data-elp-url]' );
-		var item = container && container.querySelector( '[data-format="elpx"]:not(.exelearning-download__item--disabled)' );
-		if ( ! item ) {
-			return;
-		}
-		var params = {
-			format: 'elpx',
-			suffix: item.getAttribute( 'data-suffix' ) || '.elpx',
-			attachmentId: parseInt( container.getAttribute( 'data-attachment-id' ), 10 ),
-			elpUrl: container.getAttribute( 'data-elp-url' ),
-			slug: container.getAttribute( 'data-slug' ),
-			container: container,
-		};
-		try {
-			var win = frame.contentWindow;
-			if ( ! win || typeof win.downloadElpx !== 'function' ) {
-				return;
-			}
-			win.downloadElpx = function() {
-				return downloadFormat( params );
-			};
-		} catch ( e ) {
-			// Cross-origin frame: leave the package's own download in place.
-		}
-	}
-
-	// `load` does not bubble, but it is dispatched through the capture phase, so
-	// one listener sees every embed iframe, including later in-frame navigations.
-	document.addEventListener( 'load', function( event ) {
-		routeContentDownload( event.target );
-	}, true );
-
 	// Public API so the block editor can reuse the exact same export pipeline.
 	window.wpExeDownload = {
 		downloadFormat: downloadFormat,
 	};
 
 	function init() {
-		// Frames that finished loading before this script ran.
-		Array.prototype.forEach.call( document.querySelectorAll( 'iframe.exelearning-iframe' ), routeContentDownload );
 		document.addEventListener( 'click', onClick );
 		document.addEventListener( 'keydown', function( e ) {
 			if ( e.key === 'Escape' ) {

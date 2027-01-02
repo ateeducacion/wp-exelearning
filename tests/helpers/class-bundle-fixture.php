@@ -49,7 +49,7 @@ class ExeLearning_Bundle_Fixture {
 	 * Build a minimal but valid editor bundle and make the plugin use it.
 	 *
 	 * Valid means what ExeLearning_Editor_Bundle::is_available() requires: a
-	 * readable index.html plus at least one asset directory. Like a release
+	 * readable index.html and detached preview page. Like a release
 	 * build, it ships each theme's config.xml and only the compressed
 	 * data/bundle.json.zst, never a plain data/bundle.json.
 	 *
@@ -64,7 +64,8 @@ class ExeLearning_Bundle_Fixture {
 		self::$dir = trailingslashit( get_temp_dir() ) . 'exelearning-fixture-' . wp_generate_password( 8, false );
 		$static    = self::$dir . '/dist/static';
 
-		wp_mkdir_p( $static . '/app' );
+		self::write( 'app/preview.html', '<html></html>' );
+		self::write( 'app/embedding/manifest.json', '{"capabilities":["OPAQUE_PREVIEW"]}' );
 		wp_mkdir_p( $static . '/data' );
 
 		file_put_contents( // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents

@@ -176,7 +176,9 @@ class ElpUploadBlockTest extends WP_UnitTestCase {
 
 		$result = $this->block->render_block( array( 'attachmentId' => $attachment_id ) );
 
-		$this->assertStringContainsString( 'sandbox=', $result );
+		$this->assertStringContainsString( 'sandbox="' . ExeLearning_Content_Proxy::SANDBOX . '"', $result );
+		$this->assertStringNotContainsString( 'allow-same-origin', $result );
+		$this->assertStringContainsString( 'data-exe-player', $result );
 		$this->assertStringContainsString( 'allow-scripts', $result );
 		// The package's own .elpx download button must be able to save its file.
 		$this->assertStringContainsString( 'allow-downloads', $result );
@@ -194,6 +196,21 @@ class ElpUploadBlockTest extends WP_UnitTestCase {
 		$result = $this->block->render_block( array( 'attachmentId' => $attachment_id ) );
 
 		$this->assertStringContainsString( 'referrerpolicy="no-referrer"', $result );
+	}
+
+	/**
+	 * Test the package frame lets its opaque document use fullscreen.
+	 */
+	public function test_iframe_delegates_fullscreen_to_an_opaque_document() {
+		$attachment_id = $this->factory->attachment->create();
+		$hash          = str_repeat( 'e', 40 );
+		update_post_meta( $attachment_id, '_exelearning_extracted', $hash );
+		update_post_meta( $attachment_id, '_exelearning_has_preview', '1' );
+
+		$result = $this->block->render_block( array( 'attachmentId' => $attachment_id ) );
+
+		// A bare `fullscreen` names the origin of the frame's address, which the sandboxed package never has.
+		$this->assertStringContainsString( 'allow="fullscreen *"', $result );
 	}
 
 	/**
@@ -746,6 +763,23 @@ class ElpUploadBlockTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The editor preview frame takes its fullscreen permission from the same constant
+	 * as the frames PHP renders.
+	 */
+	public function test_enqueue_block_scripts_localizes_the_fullscreen_permission() {
+		global $wp_scripts;
+
+		wp_dequeue_script( 'exelearning-elp-block' );
+		wp_deregister_script( 'exelearning-elp-block' );
+
+		$this->block->enqueue_block_scripts();
+
+		$data = $wp_scripts->get_data( 'exelearning-elp-block', 'data' );
+		$this->assertIsString( $data );
+		$this->assertStringContainsString( '"allow":' . wp_json_encode( ExeLearning_Content_Proxy::ALLOW ), $data );
+	}
+
+	/**
 	 * The frontend stylesheet still reaches the edit canvas, so the
 	 * .exelearning-download split-button is styled there -- but through the
 	 * block type's `style` handle, which WordPress injects into the iframe,
@@ -918,6 +952,7 @@ class ElpUploadBlockTest extends WP_UnitTestCase {
 		$this->block->register_frontend_scripts();
 
 		$this->assertTrue( wp_script_is( 'exelearning-embed-loader', 'registered' ) );
+		$this->assertSame( EXELEARNING_VERSION, wp_scripts()->registered['exelearning-media-host']->ver );
 		$this->assertFalse( wp_script_is( 'exelearning-embed-loader', 'enqueued' ) );
 	}
 

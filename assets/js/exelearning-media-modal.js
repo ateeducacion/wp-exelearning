@@ -4,6 +4,10 @@ jQuery( document ).ready( function( $ ) {
     // Localized strings from PHP (via wp_localize_script)
     var strings = window.exelearningMediaStrings || {};
 
+    function attribute( value ) {
+        return esc( value ).replace( /"/g, '&quot;' );
+    }
+
     // REST settings for the one-click "Process as eXeLearning" action.
     var settings = window.exelearningMediaSettings || {};
 
@@ -83,14 +87,14 @@ jQuery( document ).ready( function( $ ) {
 
                 $thumbnail.html(
                     '<div class="exelearning-preview-wrapper">' +
-                        '<iframe src="' + iframeSrc + '" ' +
+                        '<iframe src="' + attribute( iframeSrc ) + '" ' +
                         'style="' +
                             'width: ' + iframeW + 'px; ' +
                             'height: ' + iframeH + 'px; ' +
                             'transform: scale(' + scale + '); ' +
                             'transform-origin: 0 0;" ' +
                         'scrolling="no" ' +
-                        'sandbox="allow-scripts allow-same-origin" ' +
+                        'sandbox="' + attribute( strings.sandbox || '' ) + '" ' +
                         'referrerpolicy="no-referrer"></iframe>' +
                     '</div>' +
                     '<div class="exelearning-filename-overlay">' + esc( filename ) + '</div>'
@@ -235,7 +239,7 @@ jQuery( document ).ready( function( $ ) {
                 'border-radius: 4px; ' +
                 'background: #f5f5f5; ' +
                 'position: relative;">' +
-                '<iframe src="' + detailsIframeSrc + '" ' +
+                '<iframe src="' + attribute( detailsIframeSrc ) + '" ' +
                     'style="' +
                         'width: ' + iframeWidth + 'px; ' +
                         'height: ' + iframeHeight + 'px; ' +
@@ -244,7 +248,7 @@ jQuery( document ).ready( function( $ ) {
                         'transform-origin: 0 0; ' +
                         'pointer-events: none;" ' +
                     'scrolling="no" ' +
-                    'sandbox="allow-scripts allow-same-origin" ' +
+                    'sandbox="' + attribute( strings.sandbox || '' ) + '" ' +
                     'referrerpolicy="no-referrer"></iframe>' +
             '</div>'
         );
@@ -259,8 +263,8 @@ jQuery( document ).ready( function( $ ) {
         // Add "Preview in new tab" link after the edit button
         var $previewLink = $(
             '<div class="exelearning-preview-link" style="margin-top: 10px;">' +
-                '<a href="' + metadata.preview_url + '" target="_blank" class="button" style="width: 100%; text-align: center;">' +
-                ( strings.previewNewTab || 'Preview in new tab' ) + '</a>' +
+                '<a href="' + attribute( metadata.viewer_url || metadata.preview_url ) + '" target="_blank" rel="noopener noreferrer" class="button" style="width: 100%; text-align: center;">' +
+                esc( strings.previewNewTab || 'Preview in new tab' ) + '</a>' +
             '</div>'
         );
         // Find the edit button in the parent container and insert after it

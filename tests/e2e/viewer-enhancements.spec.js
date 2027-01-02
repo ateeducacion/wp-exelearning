@@ -7,21 +7,9 @@
 const { test, expect } = require( '@playwright/test' );
 const { execSync } = require( 'child_process' );
 const path = require( 'path' );
+const loginAsAdmin = require( './login' );
 
 let fixtures;
-
-/**
- * Authenticate as the default wp-env administrator.
- *
- * @param {import('@playwright/test').Page} page Playwright page.
- */
-async function loginAsAdmin( page ) {
-    await page.goto( '/wp-login.php' );
-    await page.fill( '#user_login', 'admin' );
-    await page.fill( '#user_pass', 'password' );
-    await page.click( '#wp-submit' );
-    await page.waitForURL( '**/wp-admin/**' );
-}
 
 test.beforeAll( function() {
     execSync(
@@ -151,17 +139,17 @@ test( 'block editor: toggling fullscreen adds a working button inside the canvas
         } );
     expect( iconFont.toLowerCase() ).toContain( 'dashicons' );
 
-    // Clicking must request fullscreen on the real preview iframe. The stub
+    // Clicking must request fullscreen on the preview and its inline media. The stub
     // goes on the prototype inside the canvas rather than on the element: the
     // editor re-renders the block freely, and a stub pinned to one node
     // disappears with it, which made this assertion flaky.
     await canvas.locator( 'body' ).evaluate( function() {
         window.__exeFullscreenRequests = [];
-        window.HTMLIFrameElement.prototype.requestFullscreen = function() {
+        window.HTMLElement.prototype.requestFullscreen = function() {
             // Identify it by where it sits, so the assertion is about the
             // preview and not just "some iframe went fullscreen".
             window.__exeFullscreenRequests.push(
-                !! this.closest( '.exelearning-block-preview' )
+                !! this.closest( '.exelearning-block-preview' ) && !! this.querySelector( ':scope > iframe' )
             );
             return Promise.resolve();
         };

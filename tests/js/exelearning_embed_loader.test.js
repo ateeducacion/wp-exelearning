@@ -9,7 +9,7 @@
 // The loader is an IIFE with no exports, so each test imports a fresh copy under a
 // cache-busting URL and drives it through the DOM.
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const path = require( 'path' );
 const { pathToFileURL } = require( 'url' );
@@ -95,6 +95,29 @@ afterEach( () => {
 } );
 
 describe( 'exelearning-embed-loader: a frame that finished before the loader bound', () => {
+	it( 'respects the load marker even when the frame is opaque', async () => {
+		const wrap = buildEmbed( { throws: true } );
+		wrap.querySelector( 'iframe' ).dataset.exeLoaded = '1';
+		await runLoader();
+		observers[ 0 ].intersect();
+		expect( wrap.classList.contains( 'is-loading' ) ).toBe( false );
+	} );
+
+	it( 'waits for load without probing an opaque package document', async () => {
+		const wrap = buildEmbed( { throws: true } );
+		const frame = wrap.querySelector( 'iframe' );
+		frame.setAttribute( 'sandbox', 'allow-scripts allow-forms allow-downloads' );
+		const read = vi.spyOn( frame, 'contentDocument', 'get' );
+
+		await runLoader();
+		observers[ 0 ].intersect();
+		expect( read ).not.toHaveBeenCalled();
+		expect( wrap.classList.contains( 'is-loading' ) ).toBe( true );
+
+		frame.dispatchEvent( new window.Event( 'load' ) );
+		await expect.poll( () => wrap.classList.contains( 'is-loading' ) ).toBe( false );
+	} );
+
 	it( 'never covers an embed whose document already loaded', async () => {
 		const wrap = buildEmbed( { readyState: 'complete', href: 'http://example.test/embed.html' } );
 

@@ -485,9 +485,21 @@ msgid "Please wait while the file is being saved."
 msgstr "Per favor, espereu mentre es guarda l'arxiu."
 
 #: includes/class-exelearning-editor.php
+msgid "Could not open the project. Saving is disabled."
+msgstr "No s’ha pogut obrir el projecte. S’ha desactivat la funció de guardar."
+
+#: includes/class-exelearning-editor.php
 #: includes/class-exelearning-rest-api.php
 msgid "Failed to save the file."
 msgstr "Error en guardar el fitxer."
+
+#: includes/class-exelearning-editor.php
+msgid "The editor did not respond. Nothing was sent. Try saving again."
+msgstr "L’editor no ha respost. No s’ha enviat res. Torneu a provar de guardar el fitxer."
+
+#: includes/class-exelearning-editor.php
+msgid "WordPress did not confirm the save. Check the file before trying again."
+msgstr "El WordPress no ha confirmat que s’haja guardat el fitxer. Comproveu-lo abans de tornar-ho a provar."
 
 #: includes/class-exelearning-editor.php
 msgid "You have unsaved changes. Are you sure you want to close?"

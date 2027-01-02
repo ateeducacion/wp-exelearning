@@ -394,6 +394,9 @@ setup-tests-env:
 test-e2e: start-if-not-running setup-tests-env
 	WP_BASE_URL=http://localhost:8889 npm run test:e2e -- $(ARGS)
 
+test-editor-preview: check-editor-viewer
+	$(MAKE) test-e2e ARGS="opaque-preview.spec.js -g 'previews unsaved'"
+
 test-e2e-visual: start-if-not-running setup-tests-env
 	WP_BASE_URL=http://localhost:8889 npm run test:e2e -- --ui
 
@@ -583,20 +586,20 @@ package-translations: mo l10n-php json
 		exit 1; \
 	fi
 
+# Check the plugin against the independently pinned player, even without an editor build.
+.PHONY: verify-player check-editor-viewer
+PLAYER_BUILD_HASH := 797e815cd079971364f6abc810fac7025c7245cd9bf35432b5a7e53b072dc231
+verify-player:
+	@node assets/js/exe_external_media/verify.mjs assets/js/exe_external_media --build-hash $(PLAYER_BUILD_HASH)
+
+# Only distribute an editor with the isolated viewer and the same player as the plugin.
+check-editor-viewer: verify-player
+	@node assets/js/exe_external_media/verify.mjs --editor dist/static --build-hash $(PLAYER_BUILD_HASH)
+
 # Generate the exelearning-X.X.X.zip package
-package: package-translations
+package: check-editor-viewer package-translations
 	@if [ -z "$(VERSION)" ]; then \
 		echo "Error: No version specified. Usage: 'make package VERSION=1.2.3'"; \
-		exit 1; \
-	fi
-	@# The embedded editor is a release artifact (ADR-72-01): never produce a
-	@# package without a valid bundled editor.
-	@if [ ! -r dist/static/index.html ]; then \
-		echo "Error: dist/static/index.html is missing or unreadable. Build the editor with 'make build-editor' before packaging." >&2; \
-		exit 1; \
-	fi
-	@if [ ! -d dist/static/app ] && [ ! -d dist/static/libs ] && [ ! -d dist/static/files ]; then \
-		echo "Error: dist/static/ is missing the expected editor asset directories (app/, libs/ or files/)." >&2; \
 		exit 1; \
 	fi
 	@if [ ! -f .editor-version ] || [ -z "$$(tr -d '[:space:]' < .editor-version)" ]; then \
@@ -674,6 +677,7 @@ help:
 	@echo "  test-mutation      - Run Infection mutation testing (same requirement). ARGS=<paths or options>"
 	@echo ""
 	@echo "  test-e2e           - Run E2E tests (non-interactive)"
+	@echo "  test-editor-preview - Check the paired editor and preview unsaved content in WordPress"
 	@echo "  test-e2e-visual    - Run E2E tests with visual test UI"
 	@echo ""
 	@echo "Translations:"

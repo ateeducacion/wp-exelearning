@@ -73,6 +73,7 @@ class ExportBootstrapPayloadTest extends WP_UnitTestCase {
 	public function test_the_export_configuration_is_injected_as_json() {
 		$html = $this->inject( '<html><head><title>x</title></head><body></body></html>', 4242, 'https://example.org/f.elpx' );
 
+		$this->assertStringContainsString( 'usePackageTheme: true', $html );
 		$this->assertMatchesRegularExpression( '/window\.__WP_EXE_CONFIG__ = (\{.*?\});/s', $html );
 		preg_match( '/window\.__WP_EXE_CONFIG__ = (\{.*?\});/s', $html, $matches );
 		$config = json_decode( $matches[1], true );
@@ -210,6 +211,34 @@ class ExportBootstrapPayloadTest extends WP_UnitTestCase {
 
 		$this->expectException( WPDieException::class );
 		$method->invoke( $this->bootstrap );
+	}
+
+	/** A truncated index is a template error in both editor entry points. */
+	public function test_export_rejects_an_empty_template() {
+		ExeLearning_Bundle_Fixture::create();
+		ExeLearning_Bundle_Fixture::write( 'index.html', '' );
+		$_GET = array(
+			'exe_export'    => '1',
+			'attachment_id' => (string) $this->make_elpx_attachment(),
+		);
+
+		$this->expectException( WPDieException::class );
+		$this->expectExceptionMessage( esc_html__( 'Failed to load editor template.', 'exelearning' ) );
+		$this->bootstrap->build_page();
+	}
+
+	/** A direct export request must reject an editor with legacy preview privileges. */
+	public function test_export_rejects_an_incompatible_editor() {
+		ExeLearning_Bundle_Fixture::create();
+		ExeLearning_Bundle_Fixture::delete( 'app/preview.html' );
+		$_GET = array(
+			'exe_export'    => '1',
+			'attachment_id' => (string) $this->make_elpx_attachment(),
+		);
+
+		$this->expectException( WPDieException::class );
+		$this->expectExceptionMessage( esc_html__( 'Static eXeLearning editor not installed.', 'exelearning' ) );
+		$this->bootstrap->build_page();
 	}
 
 	/**
