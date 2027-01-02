@@ -5,8 +5,8 @@
   "private": true,
   "devDependencies": {
     "@playwright/test": "^1.66.1",
-    "@stryker-mutator/core": "^10.2.0",
-    "@stryker-mutator/vitest-runner": "^10.2.0",
+    "@stryker-mutator/core": "^10.3.0",
+    "@stryker-mutator/vitest-runner": "^10.3.0",
     "@testing-library/react": "^16.3.3",
     "@vitest/coverage-v8": "^5.1.2",
     "@wordpress/blocks": "^17.4.1",
@@ -16,10 +16,10 @@
     "@wordpress/i18n": "^7.0.0",
     "happy-dom": "^21.0.4",
     "jquery": "^4.1.0",
-    "nunjucks": "^3.2.4",
+    "nunjucks": "^3.2.5",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.0.0"
   },
   "scripts": {

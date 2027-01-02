@@ -14,7 +14,7 @@
         "test": "phpunit",
         "phpcs": "phpcs --standard=.phpcs.xml.dist",
         "phpcbf": "phpcbf --standard=.phpcs.xml.dist",
-        "make-pot": "wp i18n make-pot . languages/exelearning.pot --slug=exelearning --domain=exelearning --exclude=vendor,node_modules,tests,wp,wp-content,dist,exelearning,bin",
+        "make-pot": "wp i18n make-pot . languages/exelearning.pot --slug=exelearning --domain=exelearning --file-comment=\"Copyright (C) INTEF\\nThis file is distributed under the AGPL-3.0+.\" --exclude=vendor,node_modules,tests,wp,wp-content,dist,exelearning,bin",
         "pot-remove-ctime": "sed -i.bak '/POT-Creation-Date:/d' languages/exelearning.pot && rm languages/exelearning.pot.bak",
         "pot-strip-line-numbers": "@php bin/pot-strip-line-numbers.php",
         "po": "@php bin/po-update.php",
